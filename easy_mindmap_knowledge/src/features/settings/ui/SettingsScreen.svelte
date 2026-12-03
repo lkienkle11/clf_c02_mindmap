@@ -4,7 +4,6 @@
   import { SETTING_LOCALE } from '@/app/app-state.svelte';
   import type { Services } from '@/app/composition';
   // TEMP-HIDE-REPORT: import { ReportButton } from '@/features/report';
-  import { UpdateSection, WhatsNew } from '@/features/update';
   import { onMount } from 'svelte';
   import { getI18n } from '@/i18n/i18n.svelte';
   import type { Locale } from '@/i18n/i18n.svelte';
@@ -19,9 +18,9 @@
   import IconSunFill from '~icons/ph/sun-fill';
   import IconTranslate from '~icons/ph/translate-duotone';
   import IconWarning from '~icons/ph/warning-circle';
+  import AboutCard from './AboutCard.svelte';
   import ChoiceGroup from './ChoiceGroup.svelte';
   import SettingsPanel from './SettingsPanel.svelte';
-  import SettingsSection from './SettingsSection.svelte';
   import ThemePreview from './ThemePreview.svelte';
 
   interface Props {
@@ -174,17 +173,5 @@
 
   <!-- TEMP-HIDE-REPORT: <ReportButton {services} context={{ type: 'system' }} class="self-start" /> -->
 
-  <SettingsSection title={i18n.t('settings.groupAbout')}>
-    <div class="flex min-h-14 items-center px-4 py-3">
-      <p class="text-sm text-muted-foreground">{i18n.t('settings.version', { version })}</p>
-    </div>
-    {#if services.updates}
-      <div class="px-4 py-3">
-        <UpdateSection controller={services.updates} />
-      </div>
-      <div class="px-4 py-2">
-        <WhatsNew installedVersion={version} folded />
-      </div>
-    {/if}
-  </SettingsSection>
+  <AboutCard {version} updates={services.updates ?? undefined} />
 </section>

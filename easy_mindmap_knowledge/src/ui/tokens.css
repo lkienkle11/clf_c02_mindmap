@@ -50,6 +50,7 @@
 
   /* Soft primary ring for selected cards (primary at about 22% alpha) */
   --color-primary-ring-soft: rgb(29 78 216 / 0.22);
+  --color-primary-glow: rgb(29 78 216 / 0.14);
 
   /* Theme preview drawings: fixed in both themes, so a light preview stays light in dark mode */
   --color-preview-light-canvas: #f9fafb;
@@ -144,6 +145,7 @@
   --color-toast-error: #f87171;
 
   --color-primary-ring-soft: rgb(96 165 250 / 0.22);
+  --color-primary-glow: rgb(96 165 250 / 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {

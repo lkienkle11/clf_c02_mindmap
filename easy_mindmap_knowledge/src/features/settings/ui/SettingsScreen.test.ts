@@ -26,16 +26,15 @@ describe('SettingsScreen', () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it('has one h1, a subtitle, then the Theme and Language panels', async () => {
+  it('has one h1, a subtitle, then the Theme, Language and About panels', async () => {
     await mount();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual(['Settings']);
     expect(screen.getByText('Make the app comfortable for how you study.')).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('heading', { level: 2 })
-        .slice(0, 2)
-        .map((h) => h.textContent?.trim()),
-    ).toEqual(['Theme', 'Language']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())).toEqual([
+      'Theme',
+      'Language',
+      'Easy Mindmap Knowledge',
+    ]);
   });
 
   it('shows a preview in each theme card and the filled icon on the chosen one', async () => {
@@ -148,10 +147,9 @@ describe('SettingsScreen', () => {
     renderWithI18n(SettingsScreen, { services, appState: env.appState }, 'vi');
     expect(await screen.findByRole('button', { name: 'Tải bản cập nhật' })).toBeInTheDocument();
     expect(fake.calls).toEqual(['check']);
-    // the release history repeats the version in its summaries, so pick the plain version line
-    const versionLine = screen.getByText(new RegExp(version.replaceAll('.', '\\.')), { selector: 'p' });
+    const versionChip = screen.getByText(`v${version}`);
     const heading = screen.getByRole('heading', { name: 'Cập nhật' });
-    expect(versionLine.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(versionChip.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps the pending update visible when checking on open', async () => {
