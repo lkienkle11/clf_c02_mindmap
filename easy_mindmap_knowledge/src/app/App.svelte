@@ -15,7 +15,7 @@
   import AppHeader from './AppHeader.svelte';
   import NoticeStack from './NoticeStack.svelte';
   import type { Notice } from './NoticeStack.svelte';
-  import { toasts } from '@/ui/toast.svelte';
+  import { TOAST_MS, toasts } from '@/ui/toast.svelte';
   import type { AppState } from './app-state.svelte';
   import type { Services } from './composition';
   import { openExternal } from './external-link';
@@ -54,7 +54,13 @@
       ? [{ id: 'review', text: i18n.t(reviewNoticeKeys[launcher.notice]), onclose: () => launcher.clearNotice() }]
       : []),
     ...(resumeNotice ? [{ id: 'resume', text: resumeNotice, onclose: () => (resumeNotice = null) }] : []),
-    ...toasts.items.map((t) => ({ id: `toast-${t.id}`, text: i18n.t(t.key), onclose: () => toasts.dismiss(t.id) })),
+    ...toasts.items.map((t) => ({
+      id: `toast-${t.id}`,
+      text: i18n.t(t.key),
+      onclose: () => toasts.dismiss(t.id),
+      kind: t.kind,
+      durationMs: TOAST_MS,
+    })),
   ]);
 
   // Hold the update prompt back while a session runs or another prompt is open (same conditions as ReviewPrompts/ResumeGate).
