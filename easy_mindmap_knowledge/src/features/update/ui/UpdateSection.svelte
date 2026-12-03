@@ -43,7 +43,7 @@
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby={headingId}>
-  <h2 id={headingId} class="text-lg font-semibold">{i18n.t('update.heading')}</h2>
+  <h3 id={headingId} class="text-lg font-semibold">{i18n.t('update.heading')}</h3>
 
   {#if controller.status === 'checking'}
     <p role="status" class="text-sm text-muted-foreground">{i18n.t('update.checking')}</p>
@@ -75,7 +75,7 @@
   {/if}
 </section>
 
-<Modal open={confirming} title={i18n.t('update.modal.title')} onclose={() => (confirming = false)}>
+<Modal open={confirming} title={i18n.t('update.modal.title')} onclose={() => (confirming = false)} showClose={false}>
   <p>
     {size !== null && info
       ? i18n.t('update.modal.body', { version: info.version, size })

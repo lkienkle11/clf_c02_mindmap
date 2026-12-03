@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Services } from '@/app/composition';
   import { getI18n } from '@/i18n/i18n.svelte';
   import { renderLessonBody } from '@/features/lesson';
   // TEMP-HIDE-REPORT: import { ReportButton } from '@/features/report';
   import Button from '@/ui/Button.svelte';
+  import IconTip from '@/ui/IconTip.svelte';
   import Modal from '@/ui/Modal.svelte';
 
   interface Props {
@@ -13,14 +15,18 @@
     timeLeft: string | null;
     /** False for untimed reviews, where "the clock keeps running" would be untrue. */
     showClockNotice?: boolean;
+    /** Scroll position per topic id, owned by the caller for one run. This overlay only reads and writes it. */
+    scrollMemory: Map<string, number>;
     onclose: () => void;
     /** True when a lesson report dialog opens, false when it closes. The caller owns any clock pause; this overlay never touches it. */
     onreportchange?: (open: boolean) => void;
   }
 
-  let { services, topicId, open, timeLeft, showClockNotice = true, onclose, onreportchange }: Props = $props();
+  let { services, topicId, open, timeLeft, showClockNotice = true, scrollMemory, onclose, onreportchange }: Props = $props();
 
   const i18n = getI18n();
+  /** The Modal's scrolling body while the dialog is mounted; undefined while it is closed. */
+  let scrollArea = $state<HTMLElement>();
   const lessons = $derived(
     topicId === null ? [] : [...services.catalog.lessonsOf(topicId)].sort((a, b) => a.order - b.order),
   );
@@ -42,9 +48,31 @@
     for (const a of doc.querySelectorAll('a')) a.replaceWith(...a.childNodes);
     return doc.body.innerHTML;
   }
+
+  // Runs while the body still exists: the Modal unmounts it only after this overlay's `open` turns false.
+  function close(): void {
+    if (topicId !== null && scrollArea) scrollMemory.set(topicId, scrollArea.scrollTop);
+    onclose();
+  }
+
+  // Once the dialog is open, put the learner back where they stopped for this topic, never past the content's end.
+  $effect(() => {
+    const el = scrollArea;
+    if (!open || !el || topicId === null) return;
+    const saved = scrollMemory.get(topicId) ?? 0;
+    void tick().then(() => {
+      el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight));
+    });
+  });
+
+  function scrollBody(to: 'top' | 'bottom'): void {
+    if (!scrollArea) return;
+    const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    scrollArea.scrollTo({ top: to === 'top' ? 0 : scrollArea.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
 </script>
 
-<Modal {open} title={i18n.t('practice.reviewKnowledge')} {onclose} closeOnBackdrop>
+<Modal bind:body={scrollArea} initialFocus="body" {open} title={i18n.t('practice.reviewKnowledge')} onclose={close} closeOnBackdrop>
   {#if showClockNotice}
     <p class="mb-4 rounded-lg bg-muted p-3 text-sm">
       {i18n.t('practice.reviewNotice')}{#if timeLeft} <strong class="tabular-nums">{timeLeft}</strong>{/if}
@@ -70,6 +98,23 @@
     <p>{i18n.t('practice.reviewEmpty')}</p>
   {/each}
   {#snippet footer()}
-    <Button onclick={onclose}>{i18n.t('practice.reviewClose')}</Button>
+    <div class="flex justify-end gap-2">
+      <Button variant="ghost" class="group relative" aria-label={i18n.t('practice.scrollTop')} onclick={() => scrollBody('top')}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 3h14" />
+          <path d="m18 13-6-6-6 6" />
+          <path d="M12 7v14" />
+        </svg>
+        <IconTip text={i18n.t('practice.scrollTop')} side="top" />
+      </Button>
+      <Button variant="ghost" class="group relative" aria-label={i18n.t('practice.scrollBottom')} onclick={() => scrollBody('bottom')}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 17V3" />
+          <path d="m6 11 6 6 6-6" />
+          <path d="M19 21H5" />
+        </svg>
+        <IconTip text={i18n.t('practice.scrollBottom')} side="top" />
+      </Button>
+    </div>
   {/snippet}
 </Modal>

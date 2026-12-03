@@ -144,7 +144,6 @@
         <span class="text-sm tabular-nums text-muted-foreground" aria-live="polite">{i18n.t('history.missed.page', { page: view.pages === 0 ? 0 : view.page, pages: view.pages })}</span>
         <Button variant="secondary" disabled={view.page >= view.pages} onclick={() => (page = view.page + 1)}>{i18n.t('history.missed.next')}</Button>
       </div>
-      <Button variant="secondary" onclick={onclose}>{i18n.t('common.close')}</Button>
     </div>
   {/snippet}
 </Modal>

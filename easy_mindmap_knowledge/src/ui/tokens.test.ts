@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { contrastRatio, readThemeTokens } from './contrast';
+
+const css = readFileSync(join(process.cwd(), 'src', 'ui', 'tokens.css'), 'utf8');
+const themes = readThemeTokens(css);
+
+// Pairs are [foreground, background]: the token names without the `--color-` prefix.
+const TEXT_PAIRS: [string, string][] = [
+  ['foreground', 'background'],
+  ['surface-foreground', 'surface'],
+  ['muted-foreground', 'surface'],
+  ['muted-foreground', 'background'],
+  ['primary', 'surface'],
+  ['primary-foreground', 'primary'],
+  ['danger', 'surface'],
+  ['danger-foreground', 'danger'],
+  ['report-foreground', 'report'],
+  ['leaf-done-ink', 'leaf-done-soft'],
+  ['leaf-next-ink', 'leaf-next-soft'],
+  ['leaf-locked-ink', 'leaf-locked-soft'],
+  ['leaf-review-ink', 'leaf-review-soft'],
+  ['tier-foreground', 'tier'],
+];
+
+const UI_PAIRS: [string, string][] = [
+  ['border', 'surface'],
+  ['ring', 'surface'],
+  ['ring', 'background'],
+];
+
+// Dark values from spec section 1, keyed by token name without the `--color-` prefix.
+const SPEC_DARK: Record<string, string> = {
+  background: '#111827',
+  surface: '#1f2937',
+  foreground: '#f3f4f6',
+  border: '#9ca3af',
+  'border-subtle': '#374151',
+  muted: '#374151',
+  'muted-foreground': '#9ca3af',
+  primary: '#60a5fa',
+  'primary-foreground': '#0b1220',
+  'leaf-done': '#22c55e',
+  'leaf-done-soft': '#14532d',
+  'leaf-done-ink': '#bbf7d0',
+  'leaf-next': '#3b82f6',
+  'leaf-next-soft': '#1e3a8a',
+  'leaf-next-ink': '#bfdbfe',
+  'leaf-locked-soft': '#374151',
+  'leaf-locked-ink': '#d1d5db',
+  'leaf-review-soft': '#78350f',
+  'leaf-review-ink': '#fde68a',
+  water: '#60a5fa',
+  track: '#5b4636',
+  tier: '#b45309',
+  'tier-foreground': '#ffffff',
+};
+
+const SPEC_TOAST = {
+  light: {
+    'toast-info': '#6b7280',
+    'toast-success': '#16a34a',
+    'toast-warning': '#eab308',
+    'toast-error': '#b91c1c',
+  },
+  dark: {
+    'toast-info': '#9ca3af',
+    'toast-success': '#22c55e',
+    'toast-warning': '#facc15',
+    'toast-error': '#f87171',
+  },
+};
+
+describe.each(['light', 'dark'] as const)('%s theme contrast', (mode) => {
+  const theme = themes[mode];
+
+  it('keeps every text pair at 4.5:1 or more', () => {
+    const failing = TEXT_PAIRS.filter(([fg, bg]) => contrastRatio(theme[fg], theme[bg]) < 4.5).map(
+      ([fg, bg]) => `${fg}/${bg}`,
+    );
+    expect(failing, `${mode} text pairs below 4.5:1`).toEqual([]);
+  });
+
+  it('keeps every UI pair at 3:1 or more', () => {
+    const failing = UI_PAIRS.filter(([fg, bg]) => contrastRatio(theme[fg], theme[bg]) < 3).map(
+      ([fg, bg]) => `${fg}/${bg}`,
+    );
+    expect(failing, `${mode} UI pairs below 3:1`).toEqual([]);
+  });
+
+  it('defines the scrim token', () => {
+    expect(theme.scrim, `${mode} scrim`).toBeDefined();
+  });
+
+  it('defines the four toast tokens with the spec section 6 values', () => {
+    const actual = Object.fromEntries(Object.keys(SPEC_TOAST[mode]).map((k) => [k, theme[k]]));
+    expect(actual).toEqual(SPEC_TOAST[mode]);
+  });
+});
+
+describe('dark palette', () => {
+  it('has every spec section 1 token with the approved value', () => {
+    const actual = Object.fromEntries(Object.keys(SPEC_DARK).map((k) => [k, themes.dark[k]]));
+    expect(actual).toEqual(SPEC_DARK);
+  });
+});
+
+describe('toast countdown animation', () => {
+  // Everything in the @theme block sits before the first :root block that follows it.
+  const themeBlock = css.slice(css.indexOf('@theme {'), css.indexOf(':root'));
+
+  it('declares the toast-countdown keyframes inside @theme', () => {
+    expect(themeBlock).toMatch(
+      /@keyframes toast-countdown\s*\{\s*from\s*\{\s*transform:\s*scaleX\(1\);\s*\}\s*to\s*\{\s*transform:\s*scaleX\(0\);\s*\}\s*\}/,
+    );
+  });
+
+  it('declares the --animate-toast-countdown utility inside @theme', () => {
+    expect(themeBlock).toMatch(/--animate-toast-countdown:\s*toast-countdown linear forwards;/);
+  });
+});
+
+describe('page colours', () => {
+  it('paints the page with the background and foreground tokens, so both themes use their own values', () => {
+    expect(css).toMatch(/html\s*\{[^}]*background-color:\s*var\(--color-background\);[^}]*color:\s*var\(--color-foreground\);/);
+  });
+});

@@ -1,7 +1,10 @@
-/** App-wide success toasts. Features push an i18n key; the app shell renders them in the shared NoticeStack. */
+export type ToastKind = 'info' | 'success' | 'warning' | 'error';
+
+/** App-wide toasts rendered by the app shell in the shared NoticeStack. */
 export interface Toast {
   id: number;
   key: string;
+  kind: ToastKind;
 }
 
 export const TOAST_MS = 4000;
@@ -10,9 +13,9 @@ class ToastStore {
   items = $state.raw<Toast[]>([]);
   #seq = 0;
 
-  show(key: string): void {
+  show(key: string, kind: ToastKind = 'success'): void {
     const id = ++this.#seq;
-    this.items = [...this.items, { id, key }];
+    this.items = [...this.items, { id, key, kind }];
     setTimeout(() => this.dismiss(id), TOAST_MS);
   }
 
