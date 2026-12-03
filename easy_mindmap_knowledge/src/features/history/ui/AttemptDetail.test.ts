@@ -82,10 +82,15 @@ describe('AttemptDetail', () => {
     expect(optionKeys(items[0])).toEqual([]);
   });
 
-  it('says so when no questions were recorded, and closes', async () => {
+  it('says so when no questions were recorded, has one Close X button with no footer, and closes', async () => {
     const { onclose } = await mount({ rows: [] });
     expect(screen.getByText('No questions were recorded for this attempt.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.children).toHaveLength(2);
+    const closeBtns = screen.getAllByRole('button', { name: 'Close' });
+    expect(closeBtns).toHaveLength(1);
+    expect(closeBtns[0]).toHaveAttribute('data-modal-close');
+    await userEvent.click(closeBtns[0]);
     expect(onclose).toHaveBeenCalled();
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { version } from '../../../../package.json';
@@ -9,6 +9,7 @@ import { makeHistoryEnv } from '@/testing/history-env';
 import { makePracticeEnv } from '@/testing/practice-env';
 import { makeReportEnv, PNG_BYTES } from '@/testing/report-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
+import { theme } from '../theme.svelte';
 import SettingsScreen from './SettingsScreen.svelte';
 
 async function mount(o: Parameters<typeof makeHistoryEnv>[0] = {}) {
@@ -18,6 +19,66 @@ async function mount(o: Parameters<typeof makeHistoryEnv>[0] = {}) {
 }
 
 describe('SettingsScreen', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    theme.setting = 'system';
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('has one h1 and the General group before the About group', async () => {
+    await mount();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual(['Settings']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())).toEqual([
+      'General',
+      'About this app',
+    ]);
+  });
+
+  it('offers the theme choice with System chosen by default and applies Dark', async () => {
+    const { services } = await mount();
+    const choose = vi.spyOn(theme, 'choose');
+    const group = screen.getByRole('radiogroup', { name: 'Theme' });
+    expect(within(group).getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(screen.getByText("System follows your computer's light or dark mode.")).toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    expect(choose).toHaveBeenCalledWith('dark', services.repos.settings);
+    expect(within(group).getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'System' })).not.toBeChecked();
+  });
+
+  it('puts the theme back and alerts next to the Theme row when saving fails', async () => {
+    const { store } = await mount({ failSettingKey: 'theme' });
+    const group = screen.getByRole('radiogroup', { name: 'Theme' });
+    await userEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not save the theme. It was changed back.');
+    expect(within(group).getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Dark' })).not.toBeChecked();
+    expect(store.has('theme')).toBe(false);
+    // directly under the Theme row, inside the General group
+    expect(group.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.closest('section')).toHaveAccessibleName('General');
+  });
+
+  it('folds the release history on entry and opens it from its summary', async () => {
+    const env = await makeHistoryEnv();
+    const services = { ...env.services, updates: new UpdateController(makeFakeUpdater({ update: null })) };
+    renderWithI18n(SettingsScreen, { services, appState: env.appState });
+    const heading = await screen.findByRole('heading', { name: 'Release history' });
+    const summary = heading.closest('summary')!;
+    expect(summary).not.toBeNull();
+    const details = summary.closest('details')!;
+    expect(details.open).toBe(false);
+    // newest entry inside: its own details is open, but the outer fold hides it
+    const newest = details.querySelector('details')!;
+    expect(newest.open).toBe(true);
+    const firstNote = newest.querySelector('li')!;
+    expect(firstNote).not.toBeVisible();
+    await userEvent.click(summary);
+    expect(details.open).toBe(true);
+    expect(firstNote).toBeVisible();
+  });
+
   it('offers both languages by their own names, with the current one chosen', async () => {
     await mount();
     const group = screen.getByRole('radiogroup', { name: 'Language' });

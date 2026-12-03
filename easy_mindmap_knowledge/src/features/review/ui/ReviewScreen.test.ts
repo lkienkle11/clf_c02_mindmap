@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { makeReviewEnv } from '@/testing/review-env';
@@ -28,6 +28,11 @@ async function submitBatch(run: ReviewRun) {
   await userEvent.click(within(await screen.findByRole('dialog', { name: 'Submit your answers?' })).getByRole('button', { name: 'Submit' }));
   await screen.findByRole('heading', { name: 'Review result' });
 }
+
+/** The Modal's scrolling body: the only part of the dialog with `overflow-auto`. */
+const bodyOf = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('.overflow-auto')!;
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('ReviewScreen', () => {
   it('shows the first batch with its progress and no timer', async () => {
@@ -100,12 +105,29 @@ describe('ReviewScreen', () => {
     expect(within(dlg).getByRole('heading', { name: 'S3 buckets' })).toBeInTheDocument();
     expect(within(dlg).queryByText('EC2 basics')).not.toBeInTheDocument();
     expect(within(dlg).queryByText(/clock keeps running/)).not.toBeInTheDocument();
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Back to the questions' }));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next question' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
     dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     expect(within(dlg).getByRole('heading', { name: 'EC2 basics' })).toBeInTheDocument();
     expect(within(dlg).queryByText('S3 buckets')).not.toBeInTheDocument();
+  });
+
+  it('reopens a topic at its saved position in the next batch of the same run', async () => {
+    // jsdom has no layout: the dialog body is 1000px of content in a 400px window.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    const { run } = await mount({ batches: [['storage-0'], ['storage-1']], total: 2 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Review knowledge' }));
+    let dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    bodyOf(dlg).scrollTop = 300;
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
+    await submitBatch(run);
+    await userEvent.click(screen.getByRole('button', { name: 'Review next batch (1 left)' }));
+    expect(await screen.findByText('Batch 2 of 2')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Review knowledge' }));
+    dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    await waitFor(() => expect(bodyOf(dlg).scrollTop).toBe(300));
   });
 
   it('disables Review knowledge with a reason for a question without a topic', async () => {

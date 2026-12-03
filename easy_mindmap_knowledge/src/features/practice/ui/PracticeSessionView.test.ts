@@ -19,7 +19,10 @@ async function mount(options: Partial<PracticeOptions> = {}, envOpts: Parameters
 const labelsOf = (group: HTMLElement, role: 'radio' | 'checkbox') => within(group).getAllByRole(role).map((el) => el.closest('label')?.textContent?.trim());
 const textOf = (env: Env, id: string, key: string) => env.services.catalog.questions.find((q) => q.id === id)!.options.find((o) => o.key === key)!.text;
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('PracticeSessionView', () => {
   it('renders the question text and options in the session optionOrder', async () => {
@@ -136,10 +139,24 @@ describe('PracticeSessionView', () => {
     expect(within(dlg).queryByRole('link')).not.toBeInTheDocument();
     expect(within(dlg).getByText('The clock keeps running while you review.')).toBeInTheDocument();
     expect(within(dlg).queryByRole('button', { name: /complete/i })).not.toBeInTheDocument();
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Back to the questions' }));
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     expect(env.session.knowledgeOpen).toBe(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(env.markReadCalls).toEqual([]);
+  });
+
+  it('reopening Review knowledge in the same session returns to the saved scroll position', async () => {
+    // jsdom has no layout: the dialog body is 1000px of content in a 400px window.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    await mount({ allowReview: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    const first = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    first.querySelector<HTMLElement>('.overflow-auto')!.scrollTop = 300;
+    await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    await waitFor(() => expect(reopened.querySelector<HTMLElement>('.overflow-auto')!.scrollTop).toBe(300));
   });
 
   it('Submit asks for confirmation and states how many questions are unanswered', async () => {

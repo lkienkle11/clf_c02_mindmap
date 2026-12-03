@@ -45,4 +45,25 @@ describe('WhatsNew', () => {
     expect(screen.queryByRole('heading', { name: 'Release history' })).toBeNull();
     expect(container.querySelector('details')).toBeNull();
   });
+
+  it('uses an h3 heading', () => {
+    renderWithI18n(WhatsNew, { installedVersion: '0.3.0', changelog: CHANGELOG });
+    expect(screen.getByRole('heading', { name: 'Release history', level: 3 })).toBeInTheDocument();
+  });
+
+  it('when folded, puts the list in a closed details whose summary holds the heading', () => {
+    renderWithI18n(WhatsNew, { installedVersion: '0.3.0', changelog: CHANGELOG, folded: true });
+    const heading = screen.getByRole('heading', { name: 'Release history', level: 3 });
+    const outer = heading.closest('summary')!.closest('details')!;
+    expect(outer.open).toBe(false);
+    const versions = [...outer.querySelectorAll('details')];
+    expect(versions.map((d) => d.open)).toEqual([true, false, false]);
+    expect(screen.getByText('Three')).not.toBeVisible();
+  });
+
+  it('when folded, shows nothing when the changelog is empty', () => {
+    const { container } = renderWithI18n(WhatsNew, { installedVersion: '0.3.0', changelog: '', folded: true });
+    expect(container.querySelector('details')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Release history' })).toBeNull();
+  });
 });

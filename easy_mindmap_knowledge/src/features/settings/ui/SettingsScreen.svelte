@@ -8,6 +8,11 @@
   import { onMount } from 'svelte';
   import { getI18n } from '@/i18n/i18n.svelte';
   import type { Locale } from '@/i18n/i18n.svelte';
+  import { theme } from '../theme.svelte';
+  import type { ThemeSetting } from '../theme.svelte';
+  import ChoiceGroup from './ChoiceGroup.svelte';
+  import SettingRow from './SettingRow.svelte';
+  import SettingsSection from './SettingsSection.svelte';
 
   interface Props {
     services: Services;
@@ -18,11 +23,17 @@
 
   const i18n = getI18n();
   // Native names are never translated.
-  const languages: { value: Locale; name: string }[] = [
-    { value: 'en', name: 'English' },
-    { value: 'vi', name: 'Tiếng Việt' },
+  const languages: { value: Locale; label: string; lang: string }[] = [
+    { value: 'en', label: 'English', lang: 'en' },
+    { value: 'vi', label: 'Tiếng Việt', lang: 'vi' },
   ];
+  const themes = $derived<{ value: ThemeSetting; label: string }[]>([
+    { value: 'system', label: i18n.t('settings.themeSystem') },
+    { value: 'light', label: i18n.t('settings.themeLight') },
+    { value: 'dark', label: i18n.t('settings.themeDark') },
+  ]);
   let failed = $state(false);
+  let themeFailed = $state(false);
   let seq = 0;
 
   onMount(() => {
@@ -44,38 +55,60 @@
       failed = true;
     }
   }
+
+  async function chooseTheme(value: ThemeSetting): Promise<void> {
+    themeFailed = false;
+    themeFailed = !(await theme.choose(value, services.repos.settings));
+  }
 </script>
 
 <section class="mx-auto flex max-w-2xl flex-col gap-6 p-4">
   <h1 class="text-2xl font-semibold">{i18n.t('nav.settings')}</h1>
 
-  <fieldset role="radiogroup" class="flex flex-col gap-2">
-    <legend class="mb-2 text-lg font-semibold">{i18n.t('settings.language')}</legend>
-    {#each languages as lang (lang.value)}
-      <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border-subtle bg-surface px-3">
-        <input
-          type="radio"
+  <SettingsSection title={i18n.t('settings.groupGeneral')}>
+    <div>
+      <SettingRow label={i18n.t('settings.language')}>
+        <ChoiceGroup
           name="locale"
-          value={lang.value}
-          checked={i18n.locale === lang.value}
-          class="size-5 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          onchange={() => choose(lang.value)}
+          label={i18n.t('settings.language')}
+          options={languages}
+          value={i18n.locale}
+          onchange={choose}
         />
-        <span lang={lang.value}>{lang.name}</span>
-      </label>
-    {/each}
-  </fieldset>
-
-  {#if failed}
-    <p role="alert" class="font-medium text-danger">{i18n.t('settings.saveFailed')}</p>
-  {/if}
+      </SettingRow>
+      {#if failed}
+        <p role="alert" class="px-4 pb-3 text-sm font-medium text-danger">{i18n.t('settings.languageSaveFailed')}</p>
+      {/if}
+    </div>
+    <div>
+      <SettingRow label={i18n.t('settings.theme')} hint={i18n.t('settings.themeHint')}>
+        <ChoiceGroup
+          name="theme"
+          label={i18n.t('settings.theme')}
+          options={themes}
+          value={theme.setting}
+          onchange={chooseTheme}
+        />
+      </SettingRow>
+      {#if themeFailed}
+        <p role="alert" class="px-4 pb-3 text-sm font-medium text-danger">{i18n.t('settings.themeSaveFailed')}</p>
+      {/if}
+    </div>
+  </SettingsSection>
 
   <!-- TEMP-HIDE-REPORT: <ReportButton {services} context={{ type: 'system' }} class="self-start" /> -->
 
-  <p class="text-sm text-muted-foreground">{i18n.t('settings.version', { version })}</p>
-
-  {#if services.updates}
-    <UpdateSection controller={services.updates} />
-    <WhatsNew installedVersion={version} />
-  {/if}
+  <SettingsSection title={i18n.t('settings.groupAbout')}>
+    <div class="flex min-h-14 items-center px-4 py-3">
+      <p class="text-sm text-muted-foreground">{i18n.t('settings.version', { version })}</p>
+    </div>
+    {#if services.updates}
+      <div class="px-4 py-3">
+        <UpdateSection controller={services.updates} />
+      </div>
+      <div class="px-4 py-2">
+        <WhatsNew installedVersion={version} folded />
+      </div>
+    {/if}
+  </SettingsSection>
 </section>

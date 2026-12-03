@@ -19,7 +19,7 @@
   --color-tier: #92400e;
   --color-tier-foreground: #ffffff;
 
-  /* Semantic tokens (light theme only) */
+  /* Semantic tokens (light defaults; dark overrides below) */
   --color-background: #f9fafb;
   --color-foreground: #111827;
   --color-surface: #ffffff;
@@ -41,14 +41,85 @@
   --color-report-foreground: #451a03;
   --color-report-border: #b45309;
 
+  /* Dialog backdrop and toast countdown bars */
+  --color-scrim: rgb(3 7 18 / 0.6);
+  --color-toast-info: #6b7280;
+  --color-toast-success: #16a34a;
+  --color-toast-warning: #eab308;
+  --color-toast-error: #b91c1c;
+
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --animate-water-flow: water-flow 1.6s linear infinite;
+  --animate-toast-countdown: toast-countdown linear forwards;
 
   @keyframes water-flow {
     from { stroke-dashoffset: 24; }
     to { stroke-dashoffset: 0; }
   }
+
+  @keyframes toast-countdown {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* The page itself takes the theme's colours; without this, dark mode shows the webview's own canvas colour. */
+@layer base {
+  html {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-background: #111827;
+  --color-foreground: #f3f4f6;
+  --color-surface: #1f2937;
+  --color-surface-foreground: #f3f4f6;
+  --color-border: #9ca3af;
+  --color-border-subtle: #374151;
+  --color-muted: #374151;
+  --color-muted-foreground: #9ca3af;
+  --color-primary: #60a5fa;
+  --color-primary-hover: #93c5fd;
+  --color-primary-foreground: #0b1220;
+  --color-danger: #f87171;
+  --color-danger-foreground: #111827;
+  --color-ring: #93c5fd;
+
+  --color-leaf-done: #22c55e;
+  --color-leaf-done-soft: #14532d;
+  --color-leaf-done-ink: #bbf7d0;
+  --color-leaf-next: #3b82f6;
+  --color-leaf-next-hover: #60a5fa;
+  --color-leaf-next-soft: #1e3a8a;
+  --color-leaf-next-ink: #bfdbfe;
+  --color-leaf-locked: #6b7280;
+  --color-leaf-locked-soft: #374151;
+  --color-leaf-locked-ink: #d1d5db;
+  --color-leaf-review-soft: #78350f;
+  --color-leaf-review-ink: #fde68a;
+  --color-water: #60a5fa;
+  --color-track: #5b4636;
+  --color-tier: #b45309;
+  --color-tier-foreground: #ffffff;
+
+  --color-report: #78350f;
+  --color-report-hover: #92400e;
+  --color-report-foreground: #fde68a;
+  --color-report-border: #f59e0b;
+
+  --color-toast-info: #9ca3af;
+  --color-toast-success: #22c55e;
+  --color-toast-warning: #facc15;
+  --color-toast-error: #f87171;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -106,7 +106,7 @@
   }
 </script>
 
-<Modal {open} title={i18n.t(TITLE[context.type])} onclose={requestClose} closeOnBackdrop attrs={IGNORE}>
+<Modal {open} title={i18n.t(TITLE[context.type])} onclose={requestClose} closeDisabled={submitting} closeOnBackdrop attrs={IGNORE}>
   <div class="space-y-4">
     <RichTextInput bind:value={body} placeholder={i18n.t(PLACEHOLDER[context.type])} />
     {#key epoch}
@@ -122,7 +122,6 @@
   </div>
   {#snippet footer()}
     <div class="flex justify-end gap-2">
-      <Button variant="secondary" disabled={submitting} onclick={requestClose}>{i18n.t('common.close')}</Button>
       <Button disabled={!valid || submitting} onclick={submit}>{i18n.t('report.submit')}</Button>
     </div>
   {/snippet}

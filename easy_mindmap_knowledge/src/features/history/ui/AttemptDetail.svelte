@@ -6,7 +6,6 @@
   import { getI18n } from '@/i18n/i18n.svelte';
   import type { AttemptQuestionRow, AttemptRow } from '@/persistence';
   import Modal from '@/ui/Modal.svelte';
-  import Button from '@/ui/Button.svelte';
   import { cn } from '@/ui/cn';
   import { formatDateTime, formatPct } from './format';
 
@@ -103,13 +102,5 @@
       {/each}
     </ol>
   {/if}
-  </div>
-  <div class="mt-4 flex flex-wrap justify-end gap-3">
-    <!-- TEMP-HIDE-REPORT: <ReportButton
-      {services}
-      context={{ type: 'attempt', attemptId: attempt.id, sourceScreen: 'history' }}
-      captureTarget={() => content}
-    /> -->
-    <Button variant="secondary" onclick={onclose}>{i18n.t('common.close')}</Button>
   </div>
 </Modal>
