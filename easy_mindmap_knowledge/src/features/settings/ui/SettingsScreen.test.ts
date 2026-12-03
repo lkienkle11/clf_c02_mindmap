@@ -9,6 +9,7 @@ import { makeHistoryEnv } from '@/testing/history-env';
 import { makePracticeEnv } from '@/testing/practice-env';
 import { makeReportEnv, PNG_BYTES } from '@/testing/report-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
+import { toasts } from '@/ui/toast.svelte';
 import { theme } from '../theme.svelte';
 import SettingsScreen from './SettingsScreen.svelte';
 
@@ -25,13 +26,57 @@ describe('SettingsScreen', () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it('has one h1 and the General group before the About group', async () => {
+  it('has one h1, a subtitle, then the Theme and Language panels', async () => {
     await mount();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual(['Settings']);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())).toEqual([
-      'General',
-      'About this app',
-    ]);
+    expect(screen.getByText('Make the app comfortable for how you study.')).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .slice(0, 2)
+        .map((h) => h.textContent?.trim()),
+    ).toEqual(['Theme', 'Language']);
+  });
+
+  it('shows a preview in each theme card and the filled icon on the chosen one', async () => {
+    await mount();
+    const group = screen.getByRole('radiogroup', { name: 'Theme' });
+    const previews = group.querySelectorAll('[data-preview]');
+    expect([...previews].map((p) => p.getAttribute('data-preview'))).toEqual(['system', 'light', 'dark']);
+    const checked = within(group).getByRole('radio', { name: 'System' });
+    expect(checked.closest('label')).toHaveClass('text-primary');
+    expect(within(group).getByRole('radio', { name: 'Light' }).closest('label')).not.toHaveClass('text-primary');
+  });
+
+  it('shows each language with a monogram and its name in the other language', async () => {
+    await mount();
+    const vi = screen.getByRole('radio', { name: 'Tiếng Việt' }).closest('label')!;
+    const en = screen.getByRole('radio', { name: 'English' }).closest('label')!;
+    expect(within(vi).getByText('VI')).toBeInTheDocument();
+    expect(within(vi).getByText('Tiếng Việt')).toHaveAttribute('lang', 'vi');
+    expect(within(vi).getByText('Vietnamese')).toBeInTheDocument();
+    expect(within(en).getByText('EN')).toBeInTheDocument();
+    expect(within(en).getByText('English')).toHaveAttribute('lang', 'en');
+    expect(within(en).getByText('Tiếng Anh')).toBeInTheDocument();
+  });
+
+  it('re-translates the cards when the language changes', async () => {
+    await mount();
+    await userEvent.click(screen.getByRole('radio', { name: 'Tiếng Việt' }));
+    const themes = screen.getByRole('radiogroup', { name: 'Giao diện' });
+    expect(within(themes).getByText('Theo máy')).toBeInTheDocument();
+    expect(within(themes).getByText('Tự động')).toBeInTheDocument();
+    expect(screen.getByText('Đổi ngay, không cần mở lại app.')).toBeInTheDocument();
+    const en = screen.getByRole('radio', { name: 'English' }).closest('label')!;
+    expect(within(en).getByText('Tiếng Anh')).toBeInTheDocument();
+  });
+
+  it('shows no toast when a setting is saved', async () => {
+    await mount();
+    const group = screen.getByRole('radiogroup', { name: 'Theme' });
+    await userEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    await waitFor(() => expect(theme.setting).toBe('dark'));
+    expect(toasts.items).toEqual([]);
   });
 
   it('offers the theme choice with System chosen by default and applies Dark', async () => {
@@ -55,9 +100,10 @@ describe('SettingsScreen', () => {
     expect(within(group).getByRole('radio', { name: 'System' })).toBeChecked();
     expect(within(group).getByRole('radio', { name: 'Dark' })).not.toBeChecked();
     expect(store.has('theme')).toBe(false);
-    // directly under the Theme row, inside the General group
+    expect(alert.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
+    // directly under the theme cards, inside the Theme panel
     expect(group.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(alert.closest('section')).toHaveAccessibleName('General');
+    expect(alert.closest('section')).toHaveAccessibleName('Theme');
   });
 
   it('folds the release history on entry and opens it from its summary', async () => {
@@ -151,7 +197,9 @@ describe('SettingsScreen', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { i18n, store } = await mount({ failSettingKey: 'locale' });
     await userEvent.click(screen.getByRole('radio', { name: 'Tiếng Việt' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your language. It was changed back.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not save your language. It was changed back.');
+    expect(alert.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
     expect(logged).toHaveBeenCalledWith('Could not save the language', expect.any(Error));
     logged.mockRestore();
     expect(i18n.locale).toBe('en');
