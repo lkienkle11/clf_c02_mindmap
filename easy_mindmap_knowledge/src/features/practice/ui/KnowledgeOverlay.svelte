@@ -5,6 +5,7 @@
   import { renderLessonBody } from '@/features/lesson';
   // TEMP-HIDE-REPORT: import { ReportButton } from '@/features/report';
   import Button from '@/ui/Button.svelte';
+  import IconTip from '@/ui/IconTip.svelte';
   import Modal from '@/ui/Modal.svelte';
 
   interface Props {
@@ -71,7 +72,7 @@
   }
 </script>
 
-<Modal bind:body={scrollArea} {open} title={i18n.t('practice.reviewKnowledge')} onclose={close} closeOnBackdrop>
+<Modal bind:body={scrollArea} initialFocus="body" {open} title={i18n.t('practice.reviewKnowledge')} onclose={close} closeOnBackdrop>
   {#if showClockNotice}
     <p class="mb-4 rounded-lg bg-muted p-3 text-sm">
       {i18n.t('practice.reviewNotice')}{#if timeLeft} <strong class="tabular-nums">{timeLeft}</strong>{/if}
@@ -98,19 +99,21 @@
   {/each}
   {#snippet footer()}
     <div class="flex justify-end gap-2">
-      <Button variant="ghost" aria-label={i18n.t('practice.scrollTop')} title={i18n.t('practice.scrollTop')} onclick={() => scrollBody('top')}>
+      <Button variant="ghost" class="group relative" aria-label={i18n.t('practice.scrollTop')} onclick={() => scrollBody('top')}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 3h14" />
           <path d="m18 13-6-6-6 6" />
           <path d="M12 7v14" />
         </svg>
+        <IconTip text={i18n.t('practice.scrollTop')} side="top" />
       </Button>
-      <Button variant="ghost" aria-label={i18n.t('practice.scrollBottom')} title={i18n.t('practice.scrollBottom')} onclick={() => scrollBody('bottom')}>
+      <Button variant="ghost" class="group relative" aria-label={i18n.t('practice.scrollBottom')} onclick={() => scrollBody('bottom')}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 17V3" />
           <path d="m6 11 6 6 6-6" />
           <path d="M19 21H5" />
         </svg>
+        <IconTip text={i18n.t('practice.scrollBottom')} side="top" />
       </Button>
     </div>
   {/snippet}

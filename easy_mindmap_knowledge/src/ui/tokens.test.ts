@@ -120,3 +120,9 @@ describe('toast countdown animation', () => {
     expect(themeBlock).toMatch(/--animate-toast-countdown:\s*toast-countdown linear forwards;/);
   });
 });
+
+describe('page colours', () => {
+  it('paints the page with the background and foreground tokens, so both themes use their own values', () => {
+    expect(css).toMatch(/html\s*\{[^}]*background-color:\s*var\(--color-background\);[^}]*color:\s*var\(--color-foreground\);/);
+  });
+});

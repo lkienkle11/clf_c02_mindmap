@@ -143,7 +143,7 @@ describe('Modal', () => {
     mountModal({ open: true, title: 'Hi', onclose, children: body });
     const closeBtn = screen.getByRole('button', { name: 'Close' });
     expect(closeBtn).toHaveAttribute('data-modal-close');
-    expect(closeBtn).toHaveAttribute('title', 'Close');
+    expect(closeBtn.querySelector('[data-tooltip]')).toHaveTextContent('Close');
     expect(closeBtn).toHaveClass('min-h-11', 'min-w-11');
     await userEvent.click(closeBtn);
     expect(onclose).toHaveBeenCalledTimes(1);
@@ -187,5 +187,26 @@ describe('Modal', () => {
     expect(bound).toHaveClass('overflow-auto');
     await setOpen(false);
     await waitFor(() => expect(bound).toBeUndefined());
+  });
+  it('the close button shows its name as a tooltip on hover and keyboard focus, not as a native title', () => {
+    mountModal({ open: true, title: 'Hi', onclose: () => {}, children: body });
+    const x = screen.getByRole('button', { name: 'Close' });
+    expect(x).not.toHaveAttribute('title');
+    expect(x).toHaveClass('group');
+    const tip = x.querySelector('[data-tooltip]')!;
+    expect(tip).toHaveTextContent('Close');
+    expect(tip).toHaveAttribute('aria-hidden', 'true');
+    expect(tip).toHaveClass('group-hover:opacity-100', 'group-focus-visible:opacity-100');
+  });
+  it('with initialFocus "body" makes the scrolling body a named, focusable region and focuses it on open', async () => {
+    mountModal({ open: true, title: 'Hi', onclose: () => {}, children: body, initialFocus: 'body' });
+    const region = screen.getByRole('region', { name: 'Hi' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    await waitFor(() => expect(region).toHaveFocus());
+  });
+  it('without initialFocus the body is not a focusable region', async () => {
+    mountModal({ open: true, title: 'Hi', onclose: () => {}, children: body });
+    expect(screen.queryByRole('region')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'First' })).toHaveFocus());
   });
 });

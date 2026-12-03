@@ -68,6 +68,14 @@
   color-scheme: light;
 }
 
+/* The page itself takes the theme's colours; without this, dark mode shows the webview's own canvas colour. */
+@layer base {
+  html {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
 

@@ -86,14 +86,14 @@ describe('KnowledgeOverlay scroll memory', () => {
 });
 
 describe('KnowledgeOverlay scroll buttons', () => {
-  it('ends the footer with "Scroll to top" and "Scroll to bottom", each with a title', async () => {
+  it('ends the footer with "Scroll to top" and "Scroll to bottom", each with a tooltip', async () => {
     const { open } = await setup();
     await open('compute');
     const [top, bottom] = within(dialogOf()).getAllByRole('button').slice(-2);
     expect(top).toHaveAccessibleName('Scroll to top');
-    expect(top).toHaveAttribute('title', 'Scroll to top');
+    expect(top.querySelector('[data-tooltip]')).toHaveTextContent('Scroll to top');
     expect(bottom).toHaveAccessibleName('Scroll to bottom');
-    expect(bottom).toHaveAttribute('title', 'Scroll to bottom');
+    expect(bottom.querySelector('[data-tooltip]')).toHaveTextContent('Scroll to bottom');
   });
 
   it('scrolls smoothly to the top and to the bottom', async () => {
@@ -121,5 +121,31 @@ describe('KnowledgeOverlay scroll buttons', () => {
       [{ top: 0, behavior: 'auto' }],
       [{ top: CONTENT_HEIGHT, behavior: 'auto' }],
     ]);
+  });
+});
+
+describe('KnowledgeOverlay keyboard access', () => {
+  it('focuses the lesson text on open, so keys scroll it and the restored position is kept', async () => {
+    const { scrollMemory, open } = await setup();
+    scrollMemory.set('compute', 300);
+    await open('compute');
+    const region = within(dialogOf()).getByRole('region', { name: 'Review knowledge' });
+    expect(region).toBe(bodyOf(dialogOf()));
+    await waitFor(() => expect(region).toHaveFocus());
+    expect(region.scrollTop).toBe(300);
+  });
+
+  it('the scroll buttons show their names as tooltips on hover and keyboard focus, not as native titles', async () => {
+    const { open } = await setup();
+    await open('compute');
+    for (const name of ['Scroll to top', 'Scroll to bottom']) {
+      const button = within(dialogOf()).getByRole('button', { name });
+      expect(button).not.toHaveAttribute('title');
+      expect(button).toHaveClass('group');
+      const tip = button.querySelector('[data-tooltip]')!;
+      expect(tip).toHaveTextContent(name);
+      expect(tip).toHaveAttribute('aria-hidden', 'true');
+      expect(tip).toHaveClass('group-hover:opacity-100', 'group-focus-visible:opacity-100');
+    }
   });
 });

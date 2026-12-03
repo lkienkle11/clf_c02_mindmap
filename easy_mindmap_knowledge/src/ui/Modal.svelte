@@ -8,6 +8,7 @@
   import { tick } from 'svelte';
   import { getI18n } from '@/i18n/i18n.svelte';
   import { cn } from './cn';
+  import IconTip from './IconTip.svelte';
   import { lockScroll } from './scroll-lock';
 
   interface Props {
@@ -17,6 +18,8 @@
     closeOnBackdrop?: boolean;
     showClose?: boolean;
     closeDisabled?: boolean;
+    /** 'body' makes the scrolling body a focusable region named by the title and focuses it on open (long reading dialogs). */
+    initialFocus?: 'first' | 'body';
     /** Scrolling content element while open; undefined while closed. */
     body?: HTMLElement;
     /** Extra `data-*` attributes for the backdrop and the dialog, e.g. a marker that screenshots skip. */
@@ -33,6 +36,7 @@
     closeOnBackdrop = false,
     showClose = true,
     closeDisabled = false,
+    initialFocus = 'first',
     body = $bindable(),
     attrs,
     children,
@@ -70,6 +74,10 @@
     const unlock = lockScroll();
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     tick().then(() => {
+      if (initialFocus === 'body' && body) {
+        body.focus({ preventScroll: true });
+        return;
+      }
       const first = dialog?.querySelector<HTMLElement>(INITIAL_FOCUSABLE) ?? dialog?.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? dialog)?.focus();
     });
@@ -140,19 +148,27 @@
             type="button"
             data-modal-close
             aria-label={i18n.t('common.close')}
-            title={i18n.t('common.close')}
             disabled={closeDisabled}
             onclick={onclose}
-            class="absolute -right-2 -top-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+            class="group absolute -right-2 -top-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6 6 18" />
               <path d="m6 6 12 12" />
             </svg>
+            <IconTip text={i18n.t('common.close')} />
           </button>
         {/if}
       </div>
-      <div {@attach trackBody} class="min-h-0 flex-1 overflow-auto overscroll-contain">
+      <!-- A scrollable reading region must be focusable so keys scroll it (WCAG 2.1.1; axe scrollable-region-focusable). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        {@attach trackBody}
+        role={initialFocus === 'body' ? 'region' : undefined}
+        aria-labelledby={initialFocus === 'body' ? titleId : undefined}
+        tabindex={initialFocus === 'body' ? 0 : undefined}
+        class="min-h-0 flex-1 overflow-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {@render children?.()}
       </div>
       {#if footer}
