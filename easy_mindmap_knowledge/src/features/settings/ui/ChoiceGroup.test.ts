@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import ChoiceGroup from './ChoiceGroup.svelte';
@@ -60,5 +61,44 @@ describe('ChoiceGroup', () => {
     });
     expect(screen.getByText('Tiếng Việt')).toHaveAttribute('lang', 'vi');
     expect(screen.getByText('English')).toHaveAttribute('lang', 'en');
+  });
+
+  it('links the hint with aria-describedby', () => {
+    mount('system', { describedby: 'h1' });
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toHaveAttribute('aria-describedby', 'h1');
+  });
+
+  it('renders the option snippet with the checked flag', () => {
+    const option = createRawSnippet((opt: () => { label: string }, checked: () => boolean) => ({
+      render: () => `<span>${opt().label}:${checked()}</span>`,
+    }));
+    mount('vi', {
+      options: [
+        { value: 'en', label: 'English', lang: 'en' },
+        { value: 'vi', label: 'Tiếng Việt', lang: 'vi' },
+      ],
+      option,
+    });
+    expect(screen.getByText('English:false')).toBeInTheDocument();
+    expect(screen.getByText('Tiếng Việt:true')).toBeInTheDocument();
+  });
+
+  it('lays out the given number of columns', () => {
+    mount('system', { columns: 3 });
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toHaveClass('grid', 'grid-cols-3');
+  });
+
+  it('lifts cards only when motion is allowed', () => {
+    mount();
+    const card = screen.getByRole('radio', { name: 'Light' }).closest('label')!;
+    expect(card).toHaveClass('motion-safe:hover:-translate-y-0.5');
+    const bareLift = card.className.split(/\s+/).filter((c) => c.startsWith('hover:-translate-y'));
+    expect(bareLift).toEqual([]);
+  });
+
+  it('draws the tick as a Phosphor icon', () => {
+    mount('dark');
+    const tick = screen.getByTestId('choice-check');
+    expect(tick.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
   });
 });

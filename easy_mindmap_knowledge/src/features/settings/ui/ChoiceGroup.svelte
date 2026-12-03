@@ -1,4 +1,7 @@
 <script lang="ts" generics="T extends string">
+  import type { Snippet } from 'svelte';
+  import IconCheck from '~icons/ph/check-bold';
+
   interface Option {
     value: T;
     label: string;
@@ -8,48 +11,57 @@
   interface Props {
     name: string;
     label: string;
+    describedby?: string;
     options: Option[];
     value: T;
     onchange: (value: T) => void;
+    columns?: 2 | 3;
+    option?: Snippet<[opt: Option, checked: boolean]>;
   }
 
-  let { name, label, options, value, onchange }: Props = $props();
+  let { name, label, describedby, options, value, onchange, columns = 2, option }: Props = $props();
 </script>
 
-<fieldset role="radiogroup" aria-label={label} class="m-0 flex min-w-0 max-w-full flex-wrap gap-1 border-0 p-0">
-  {#each options as option (option.value)}
-    {@const checked = option.value === value}
+<fieldset
+  role="radiogroup"
+  aria-label={label}
+  aria-describedby={describedby}
+  class={['m-0 grid min-w-0 max-w-full gap-3.5 border-0 p-0', columns === 3 ? 'grid-cols-3' : 'grid-cols-2']}
+>
+  {#each options as opt (opt.value)}
+    {@const checked = opt.value === value}
     <label
       class={[
-        'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-medium',
+        'relative block min-h-11 min-w-0 cursor-pointer rounded-xl border-[1.5px] bg-surface p-2 text-sm font-medium',
+        'motion-safe:transition motion-safe:hover:-translate-y-0.5',
         'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
         checked
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border-subtle bg-surface text-foreground hover:bg-muted',
+          ? 'border-primary text-primary ring-3 ring-primary-ring-soft'
+          : 'border-border-subtle text-foreground hover:border-border',
       ]}
     >
       <input
         type="radio"
         class="sr-only"
         {name}
-        value={option.value}
+        value={opt.value}
         {checked}
-        onchange={() => onchange(option.value)}
+        onchange={() => onchange(opt.value)}
       />
       {#if checked}
-        <svg
+        <span
           data-testid="choice-check"
           aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          class="size-4 shrink-0"
+          class="absolute top-3.5 right-3.5 z-10 grid size-5.5 place-items-center rounded-full bg-primary text-primary-foreground"
         >
-          <path
-            d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z"
-          />
-        </svg>
+          <IconCheck class="size-3.5" />
+        </span>
       {/if}
-      <span lang={option.lang}>{option.label}</span>
+      {#if option}
+        {@render option(opt, checked)}
+      {:else}
+        <span lang={opt.lang}>{opt.label}</span>
+      {/if}
     </label>
   {/each}
 </fieldset>
