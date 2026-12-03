@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconLock from '~icons/ph/lock-simple-fill';
   import { practiceUnlocked } from '../logic/topic-status';
   import type { TopicStatus } from '../logic/topic-status';
   import type { Branch } from '../logic/tree-layout';
@@ -63,7 +64,7 @@
         : `${title}, ${statusText}, ${lessonsNote ?? badge}${reviewText ? `, ${reviewText}` : ''}`,
   );
 
-  const icons: Record<TopicStatus, string> = { done: '✓', current: '▶', locked: '🔒' };
+  const icons: Record<Exclude<TopicStatus, 'locked'>, string> = { done: '✓', current: '▶' };
   const nodeTones: Record<TopicStatus, string> = {
     done: 'fill-leaf-done-soft stroke-leaf-done',
     current: 'fill-leaf-next-soft stroke-leaf-next',
@@ -148,7 +149,11 @@
     stroke-width="2.5"
   />
   <rect x={node.left} y={branch.y - node.h / 2} width={node.w} height={node.h} rx="10" class={nodeTones[status]} stroke-width="2.5" />
-  <text x={node.left + 17} y={branch.y + 5} text-anchor="middle" font-size="14" class={textTones[status]}>{icons[status]}</text>
+  {#if status === 'locked'}
+    <IconLock x={node.left + 17 - 7} y={branch.y - 7} width="14" height="14" class="{textTones.locked} text-leaf-locked-ink" data-icon="lock" aria-hidden="true" />
+  {:else}
+    <text x={node.left + 17} y={branch.y + 5} text-anchor="middle" font-size="14" class={textTones[status]}>{icons[status]}</text>
+  {/if}
   <text x={node.left + 32} y={lines.length > 1 ? branch.y - 2 : branch.y + 4} font-size={lines.length > 1 ? 11 : 12} font-weight="700" class={textTones[status]}>
     {#each lines as line, i (i)}
       <tspan x={node.left + 32} dy={i === 0 ? 0 : 13}>{line}</tspan>
@@ -207,7 +212,8 @@
       y={leaf.y}
       spineY={branch.y}
       side={leaf.side}
-      label={practiceReason ? `🔒 ${practiceName}` : practiceName}
+      label={practiceName}
+      locked={practiceReason !== undefined}
       ariaLabel={practiceReason ? `${practiceName}, ${practiceReason}` : practiceName}
       tone={status === 'done' ? 'done' : status === 'current' && stopId === 'practice' ? 'current' : 'todo'}
       disabled={practiceReason !== undefined}

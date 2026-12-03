@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconLock from '~icons/ph/lock-simple-fill';
   import { cn } from './cn';
 
   type Tone = 'done' | 'next' | 'locked' | 'review';
@@ -18,7 +19,7 @@
     review: 'bg-leaf-review-soft text-leaf-review-ink',
   };
 
-  const symbols: Partial<Record<Tone, string>> = { done: '✓', next: '▶', locked: '🔒' };
+  const symbols: Partial<Record<Tone, string>> = { done: '✓', next: '▶' };
   const symbol = $derived(symbols[tone]);
 </script>
 
@@ -29,6 +30,10 @@
     className,
   )}
 >
-  {#if symbol}<span data-symbol aria-hidden="true">{symbol}</span>{/if}
+  {#if tone === 'locked'}
+    <span data-symbol aria-hidden="true"><IconLock class="size-3.5" data-icon="lock" aria-hidden="true" /></span>
+  {:else if symbol}
+    <span data-symbol aria-hidden="true">{symbol}</span>
+  {/if}
   <span>{label}</span>
 </span>

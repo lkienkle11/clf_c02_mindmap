@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconLock from '~icons/ph/lock-simple-fill';
   import { clamp, truncate } from './text';
 
   type Tone = 'done' | 'current' | 'todo';
@@ -10,24 +11,25 @@
     /** y of the fishbone spine this leaf hangs from. */
     spineY: number;
     side: 'above' | 'below';
-    /** Visible text, already containing any ✓ / ▶ / 🔒 prefix. */
+    /** Visible text, already containing any ✓ / ▶ prefix. */
     label: string;
     /** Accessible name: title + status (never colour only). */
     ariaLabel: string;
     tone: Tone;
     dashed?: boolean;
     disabled?: boolean;
+    locked?: boolean;
     /** Visible explanation shown next to a disabled leaf. */
     reason?: string;
     canvasWidth: number;
     onactivate: () => void;
   }
 
-  let { x, y, spineY, side, label, ariaLabel, tone, dashed = false, disabled = false, reason, canvasWidth, onactivate }: Props = $props();
+  let { x, y, spineY, side, label, ariaLabel, tone, dashed = false, disabled = false, locked = false, reason, canvasWidth, onactivate }: Props = $props();
 
   const HEIGHT = 24;
   const shown = $derived(truncate(label, 18));
-  const width = $derived(Math.min(120, Math.max(64, shown.length * 6.3 + 20)));
+  const width = $derived(Math.min(120, Math.max(64, (shown.length + (locked ? 2 : 0)) * 6.3 + 20)));
   const stemFrom = $derived(side === 'above' ? spineY - 5 : spineY + 5);
   const stemTo = $derived(side === 'above' ? y + HEIGHT / 2 : y - HEIGHT / 2);
   const reasonHalf = $derived(reason ? (reason.length * 5.4) / 2 : 0);
@@ -45,6 +47,12 @@
     current: 'fill-leaf-next-ink',
     todo: 'fill-leaf-locked-ink',
     disabled: 'fill-leaf-locked-ink',
+  };
+  const iconTones: Record<Tone | 'disabled', string> = {
+    done: 'fill-leaf-done-ink text-leaf-done-ink',
+    current: 'fill-leaf-next-ink text-leaf-next-ink',
+    todo: 'fill-leaf-locked-ink text-leaf-locked-ink',
+    disabled: 'fill-leaf-locked-ink text-leaf-locked-ink',
   };
   const key = $derived(disabled ? 'disabled' : tone);
 
@@ -90,7 +98,10 @@
     stroke-width={tone === 'current' && !disabled ? 2.5 : 1.5}
     stroke-dasharray={dashed ? '4 3' : undefined}
   />
-  <text {x} y={y + 4} text-anchor="middle" font-size="11" font-weight={tone === 'current' ? 700 : 500} class={textTones[key]}>{shown}</text>
+  {#if locked}
+    <IconLock x={x - width / 2 + 8} y={y - 6} width="12" height="12" class={iconTones[key]} data-icon="lock" aria-hidden="true" />
+  {/if}
+  <text x={locked ? x + 7 : x} y={y + 4} text-anchor="middle" font-size="11" font-weight={tone === 'current' ? 700 : 500} class={textTones[key]}>{shown}</text>
 </g>
 {#if reason}
   <text x={reasonX} y={reasonY} text-anchor="middle" font-size="10" class="fill-muted-foreground" aria-hidden="true">{reason}</text>
