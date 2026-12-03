@@ -128,4 +128,24 @@ describe('DailyReviewModal', () => {
     await userEvent.keyboard('{Escape}');
     expect(onlater).toHaveBeenCalledTimes(2);
   });
+
+  it('pins Don\'t ask today, Later and Start now in the Modal footer outside the scrolling body', () => {
+    mount({ variant: 'daily' });
+    const dialog = screen.getByRole('dialog');
+    const scrollBody = dialog.querySelector('.overflow-auto') as HTMLElement;
+    expect(scrollBody).not.toBeNull();
+    for (const name of ["Don't ask today", 'Later', 'Start now']) {
+      const btn = screen.getByRole('button', { name });
+      expect(scrollBody).not.toContainElement(btn);
+      expect(dialog).toContainElement(btn);
+    }
+  });
+
+  it('has a Close X button that calls onlater', async () => {
+    const { onlater } = mount();
+    const closeBtn = screen.getByRole('button', { name: 'Close' });
+    expect(closeBtn).toHaveAttribute('data-modal-close');
+    await userEvent.click(closeBtn);
+    expect(onlater).toHaveBeenCalledTimes(1);
+  });
 });

@@ -146,9 +146,17 @@ describe('UpdatePrompt', () => {
   it('closing after an error only hides the prompt', async () => {
     const { store } = await setup({ update: INFO, failDownload: true });
     await userEvent.click(screen.getByRole('button', { name: 'Cập nhật ngay' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    const closeBtns = screen.getAllByRole('button', { name: 'Đóng' });
+    expect(closeBtns).toHaveLength(1);
+    expect(closeBtns[0]).not.toHaveAttribute('data-modal-close');
+    await userEvent.click(closeBtns[0]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.saved).toBeNull();
+  });
+
+  it('has no shared Modal close X button when available', async () => {
+    await setup();
+    expect(screen.queryByRole('button', { name: 'Đóng' })).toBeNull();
   });
 
   it('hides when blocked turns true after opening and shows again when unblocked', async () => {

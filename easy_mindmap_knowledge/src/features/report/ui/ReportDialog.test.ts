@@ -66,10 +66,12 @@ describe('ReportDialog shell', () => {
       unmount();
     }
   });
-  it('has "Nộp báo cáo" and "Đóng" in the footer', () => {
+  it('has "Nộp báo cáo" in the footer and a single "Đóng" X button', () => {
     mount({}, 'vi');
     expect(screen.getByRole('button', { name: 'Nộp báo cáo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đóng' })).toBeInTheDocument();
+    const closeBtns = screen.getAllByRole('button', { name: 'Đóng' });
+    expect(closeBtns).toHaveLength(1);
+    expect(closeBtns[0]).toHaveAttribute('data-modal-close');
   });
   it('renders nothing when closed', () => {
     mount({ open: false });
@@ -126,6 +128,18 @@ describe('ReportDialog closing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: confirmTitle })).toBeNull());
+    expect(body().value).toBe('typed text');
+  });
+  it('the confirmation dialog has its own X button that keeps writing with the draft intact', async () => {
+    const { onclose } = mount();
+    await write('typed text');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const confirm = await screen.findByRole('dialog', { name: confirmTitle });
+    const confirmClose = within(confirm).getByRole('button', { name: 'Close' });
+    expect(confirmClose).toHaveAttribute('data-modal-close');
+    await userEvent.click(confirmClose);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: confirmTitle })).toBeNull());
+    expect(onclose).not.toHaveBeenCalled();
     expect(body().value).toBe('typed text');
   });
   it('confirming closes the report and discards the draft', async () => {
