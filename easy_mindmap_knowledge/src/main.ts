@@ -4,6 +4,7 @@ import App from './app/App.svelte';
 import { createServices } from './app/composition';
 import { AppState } from './app/app-state.svelte';
 import { startApp } from './app/startup';
+import { theme } from './features/settings';
 import { createI18n } from './i18n/i18n.svelte';
 
 const target = document.getElementById('app')!;
@@ -14,6 +15,7 @@ void startApp({
   reload: () => location.reload(),
   async boot() {
     const services = await createServices();
+    await theme.load(services.repos.settings);
     const appState = new AppState(services);
     const locale = await appState.load();
     target.replaceChildren();
