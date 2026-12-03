@@ -28,8 +28,11 @@
   let { x, y, spineY, side, label, ariaLabel, tone, dashed = false, disabled = false, locked = false, reason, canvasWidth, onactivate }: Props = $props();
 
   const HEIGHT = 24;
-  const shown = $derived(truncate(label, 18));
-  const width = $derived(Math.min(120, Math.max(64, (shown.length + (locked ? 2 : 0)) * 6.3 + 20)));
+  // A locked leaf is measured and cut as the old '🔒 ' text was ('🔒' is 2 UTF-16 units, plus the space), so its size does not change.
+  const LOCK_PREFIX = '🔒 ';
+  const cut = $derived(truncate(locked ? LOCK_PREFIX + label : label, 18));
+  const shown = $derived(locked ? cut.slice(LOCK_PREFIX.length) : cut);
+  const width = $derived(Math.min(120, Math.max(64, cut.length * 6.3 + 20)));
   const stemFrom = $derived(side === 'above' ? spineY - 5 : spineY + 5);
   const stemTo = $derived(side === 'above' ? y + HEIGHT / 2 : y - HEIGHT / 2);
   const reasonHalf = $derived(reason ? (reason.length * 5.4) / 2 : 0);

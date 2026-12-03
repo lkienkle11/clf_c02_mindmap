@@ -74,8 +74,8 @@
           if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
           setPauseReason(notice, 'focus', false);
         }}
-        in:fly|global={{ y: -12, duration: motionEnabled ? 200 : 0, easing: cubicOut }}
-        out:fly|global={{ y: -8, duration: motionEnabled ? 150 : 0, easing: cubicIn }}
+        in:fly|global={{ y: -12, duration: motionEnabled ? 180 : 0, easing: cubicOut }}
+        out:fly|global={{ y: -8, duration: motionEnabled ? 120 : 0, easing: cubicIn }}
         animate:flip={{ duration: motionEnabled ? 200 : 0 }}
       >
         <span class={['grid size-7 shrink-0 place-items-center rounded-full', tile]}>
