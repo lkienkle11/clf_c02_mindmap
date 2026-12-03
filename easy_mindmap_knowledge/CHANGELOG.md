@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+### English
+- Dark mode: Settings has a new "Giao diện" choice with "Theo máy", "Sáng" and "Tối". "Theo máy" follows your computer's light or dark setting on its own, and the app opens in the saved look with no flash of the wrong colours.
+- The Settings page is redesigned as one clear column: the look is chosen from cards with a small preview of each, the language from cards too, and a new card about the app shows its version, the update status and the release history.
+- Notices (toasts) now show an icon for their kind, a countdown bar and an X button to close them; they pause while the mouse is over them or while they have keyboard focus.
+- New, sharper icons across the app, and locked lessons in the mindmap show a lock icon instead of an emoji.
+- Dialogs have a shared X button in the corner, and the buttons at the bottom of long dialogs stay in view.
+- The knowledge review dialog in practice remembers where you scrolled for each topic, and has "Scroll to top" and "Scroll to bottom" buttons; the keyboard scrolls the lessons as soon as it opens.
+- Icon buttons show their name when you hover them or reach them with the keyboard.
+
+### Tiếng Việt
+- Chế độ tối: Cài đặt có lựa chọn mới "Giao diện" gồm "Theo máy", "Sáng" và "Tối". "Theo máy" tự đổi theo chế độ sáng/tối của máy, và app mở ra đúng giao diện đã lưu, không bị nháy sai màu.
+- Trang Cài đặt được thiết kế lại thành một cột gọn: chọn giao diện bằng các thẻ có hình xem trước, chọn ngôn ngữ cũng bằng thẻ, và thẻ mới về app hiện phiên bản, trạng thái cập nhật và lịch sử phát hành.
+- Thông báo (toast) giờ có icon theo loại, thanh đếm ngược và nút X để đóng; thông báo tạm dừng khi rê chuột lên hoặc khi đang được chọn bằng bàn phím.
+- Bộ icon mới, sắc nét hơn trên toàn app; bài học bị khóa trong sơ đồ hiện icon ổ khóa thay cho emoji.
+- Các hộp thoại có nút X chung ở góc, và các nút ở cuối hộp thoại dài luôn nằm trong tầm nhìn.
+- Hộp ôn kiến thức khi luyện tập nhớ vị trí bạn đã cuộn cho từng chủ đề, có nút "Lên đầu" và "Xuống cuối"; bàn phím cuộn được nội dung bài học ngay khi mở.
+- Các nút icon hiện tên khi rê chuột hoặc khi chọn bằng bàn phím.
+
 ## 0.3.0
 
 ### English
