@@ -51,13 +51,20 @@
   let resumeNotice = $state<string | null>(null);
   const notices = $derived<Notice[]>([
     ...(launcher.notice
-      ? [{ id: 'review', text: i18n.t(reviewNoticeKeys[launcher.notice]), onclose: () => launcher.clearNotice() }]
+      ? [{
+          id: 'review',
+          text: i18n.t(reviewNoticeKeys[launcher.notice]),
+          onclose: () => launcher.clearNotice(),
+          kind: launcher.notice === 'empty' ? 'info' as const : 'error' as const,
+        }]
       : []),
-    ...(resumeNotice ? [{ id: 'resume', text: resumeNotice, onclose: () => (resumeNotice = null) }] : []),
+    ...(resumeNotice ? [{ id: 'resume', text: resumeNotice, onclose: () => (resumeNotice = null), kind: 'info' as const }] : []),
     ...toasts.items.map((t) => ({
       id: `toast-${t.id}`,
       text: i18n.t(t.key),
       onclose: () => toasts.dismiss(t.id),
+      onpause: () => toasts.pause(t.id),
+      onresume: () => toasts.resume(t.id),
       kind: t.kind,
       durationMs: TOAST_MS,
     })),
