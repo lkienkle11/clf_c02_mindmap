@@ -27,8 +27,8 @@
 1. Switching to Dark while the OS is Light, then restarting the app: the first paint must already be dark (the `localStorage` mirror and `public/theme-boot.js`), with no light flash. Pinned in Task 2 (`theme-boot` test).
 2. `localStorage` unavailable or throwing (private mode, quota): theme still applies from the settings table and nothing crashes. Pinned in Task 2.
 3. Opening the review-knowledge dialog for topic A, scrolling, switching to a question of topic B, then back to A, across a review batch boundary: A reopens where it was, B starts at top. Pinned in Task 6.
-4. Pressing Đóng or Esc on a toast while its enter effect is still running: it must leave cleanly (no stuck element, no double dismiss). Pinned in Task 8.
-5. The report dialog's X while text is typed and while submitting: asks before discarding; disabled while submitting. Pinned in Task 5.
+4. Pressing Đóng or Esc on a toast while its enter effect is still running: it must leave cleanly (no stuck element, no double dismiss). Pinned in Task 7+8.
+5. The report dialog's X while text is typed and while submitting: asks before discarding; disabled while submitting. Pinned in Task 4+5.
 
 ---
 
@@ -39,7 +39,7 @@
 - Create: `src/ui/contrast.ts`, `src/ui/contrast.test.ts`, `src/ui/tokens.test.ts`
 
 **Interfaces:**
-- Produces: `contrastRatio(a: string, b: string): number` (hex `#rrggbb`); `readThemeTokens(css: string): { light: Record<string, string>; dark: Record<string, string> }` (exported from `contrast.ts`; `dark` = light values overridden by the `:root[data-theme='dark']` block). Tokens `--color-scrim`, `--color-toast-info|success|warning|error` (usable as `bg-scrim`, `bg-toast-info`, …).
+- Produces: `contrastRatio(a: string, b: string): number` (hex `#rrggbb`); `readThemeTokens(css: string): { light: Record<string, string>; dark: Record<string, string> }` (exported from `contrast.ts`; `dark` = light values overridden by the `:root[data-theme='dark']` block). Tokens `--color-scrim`, `--color-toast-info|success|warning|error` (usable as `bg-scrim`, `bg-toast-info`, …), and `--animate-toast-countdown` (utility `animate-toast-countdown`, used by Task 7+8).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -49,7 +49,7 @@
 - text: foreground/background, surface-foreground/surface, muted-foreground/surface, muted-foreground/background, primary/surface, primary-foreground/primary, danger/surface, danger-foreground/danger, report-foreground/report, leaf-done-ink/leaf-done-soft, leaf-next-ink/leaf-next-soft, leaf-locked-ink/leaf-locked-soft, leaf-review-ink/leaf-review-soft, tier-foreground/tier
 - UI: border/surface, ring/surface, ring/background
 
-Plus: `dark` has every key listed in the spec §1 table with exactly those values; `dark.scrim` and `light.scrim` exist; the four `toast-*` tokens exist in both with the spec §6 values.
+Plus: `tokens.css` declares `@keyframes toast-countdown` (`scaleX(1)` → `scaleX(0)`) and `--animate-toast-countdown` inside `@theme`; `dark` has every key listed in the spec §1 table with exactly those values; `dark.scrim` and `light.scrim` exist; the four `toast-*` tokens exist in both with the spec §6 values.
 
 - [ ] **Step 2: Run to see them fail**
 
@@ -63,6 +63,7 @@ Expected: FAIL (`contrast.ts` missing).
 `tokens.css`:
 - Add to `@theme`: `--color-scrim: rgb(3 7 18 / 0.6);` and `--color-toast-info: #6b7280; --color-toast-success: #16a34a; --color-toast-warning: #eab308; --color-toast-error: #b91c1c;`. Change the comment "light theme only" to "light defaults; dark overrides below".
 - Add after `@theme`: `:root { color-scheme: light; }` and a `:root[data-theme='dark'] { color-scheme: dark; … }` block with the spec §1 dark values, and for the tokens the spec leaves to the builder: `leaf-next-hover #60a5fa`, `leaf-locked #6b7280`, `primary-hover #93c5fd`, `danger #f87171`, `danger-foreground #111827`, `ring #93c5fd`, `report #78350f`, `report-hover #92400e`, `report-foreground #fde68a`, `report-border #f59e0b`, `surface-foreground #f3f4f6`, toast `#9ca3af / #22c55e / #facc15 / #f87171`. Scrim keeps the same value in dark. Tune a dark value only if its pair fails; record the change as a `Ruling:`.
+- Add to `@theme`: `--animate-toast-countdown: toast-countdown linear forwards;` with `@keyframes toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }` (Tailwind 4 pattern: keyframes declared inside `@theme`). The duration is set per toast by Task 7+8.
 
 - [ ] **Step 4: Run to see them pass**, then the full suite: `npx vitest run src/ui` then `npm test`. Expected: PASS.
 
@@ -74,7 +75,7 @@ Expected: FAIL (`contrast.ts` missing).
 
 **Files:**
 - Create: `src/features/settings/theme.svelte.ts`, `src/features/settings/theme.test.ts`, `public/theme-boot.js`, `src/features/settings/theme-boot.test.ts`
-- Modify: `index.html`, `src/main.ts`, `src/features/settings/index.ts` (re-export the controller), `src/ui/Modal.svelte` (backdrop class only)
+- Modify: `index.html`, `src/main.ts`, `src/features/settings/index.ts` (re-export the controller)
 
 **Interfaces:**
 - Produces (from `theme.svelte.ts`):
@@ -104,7 +105,6 @@ Expected: FAIL (`contrast.ts` missing).
   - `public/theme-boot.js`: a plain ES5 IIFE in a `try`, no imports, ≤ 20 lines, doing exactly what the boot test asserts.
   - `index.html`: in `<head>`, before any stylesheet, `<script src="/theme-boot.js"></script>` (classic, blocking).
   - `main.ts`: in `boot()`, `await theme.load(services.repos.settings)` right after `createServices()` and before `mount`. A failed load logs and keeps the boot-script value (catch inside `load`, never block the app).
-  - `Modal.svelte`: backdrop `bg-foreground/50` → `bg-scrim`.
 
 - [ ] **Step 4: Run to see them pass**, then `npm test` and `npm run check`. Expected: PASS, 0 errors.
 
@@ -116,7 +116,7 @@ Expected: FAIL (`contrast.ts` missing).
 
 **Files:**
 - Create: `src/features/settings/ui/SettingsSection.svelte`, `src/features/settings/ui/SettingRow.svelte`, `src/features/settings/ui/ChoiceGroup.svelte`, `src/features/settings/ui/ChoiceGroup.test.ts`
-- Modify: `src/features/settings/ui/SettingsScreen.svelte`, `src/features/settings/ui/SettingsScreen.test.ts`, `src/features/update/ui/UpdateSection.svelte` (`h2`→`h3`), `src/features/update/ui/WhatsNew.svelte`, `src/i18n/en.json`, `src/i18n/vi.json`
+- Modify: `src/features/settings/ui/SettingsScreen.svelte`, `src/features/settings/ui/SettingsScreen.test.ts`, `src/features/update/ui/WhatsNew.svelte` (`UpdateSection`'s `h2`→`h3` is done in Task 4+5), `src/i18n/en.json`, `src/i18n/vi.json`
 
 **Interfaces:**
 - Consumes: `theme`, `ThemeSetting` (Task 2).
@@ -146,18 +146,24 @@ Expected: FAIL (`contrast.ts` missing).
 
 ---
 
-### Task 4: X button, opt-outs and scroll-body access in `Modal`
+### Task 4+5: The dialog X in `Modal` and its use in every dialog (one task, one commit)
+
+One task because the X is named "Close"/"Đóng" like the old footer buttons: part 4 alone makes the dialog tests outside `src/ui` find two buttons and fail; part 5 removes the duplicates. The full suite runs only at the end of part 5.
+
+#### Part 4: X button, opt-outs and scroll-body access in `Modal`
 
 **Files:**
-- Modify: `src/ui/Modal.svelte`, `src/ui/Modal.test.ts`
+- Modify: `src/ui/Modal.svelte` (also the backdrop `bg-foreground/50` → `bg-scrim`, token from Task 1), `src/ui/Modal.test.ts`
 
 **Interfaces:**
+- Consumes: `bg-scrim` (Task 1).
 - Produces: new `Modal` props `showClose?: boolean` (default `true`), `closeDisabled?: boolean` (default `false`), `body?: HTMLElement` (`$bindable`, the scrolling content element, `undefined` while closed). The X is a `button` with `data-modal-close`, `aria-label={i18n.t('common.close')}`, `title` tooltip with the same text, `min-h-11 min-w-11`, X icon SVG `aria-hidden`, placed in a header row with the title (`h2` gets `pr-12`-style room so long titles never run under it), and calls `onclose`. Disabled when `closeDisabled`.
 
 - [ ] **Step 1: Write the failing tests** (add to `Modal.test.ts`)
   - X is shown by default with name "Close"; clicking it calls `onclose` once.
   - `showClose: false` → no button named "Close" from the Modal.
-  - `closeDisabled: true` → the X is disabled; Escape still calls `onclose` (the caller decides; `ReportDialog` handles it in Task 5).
+  - `closeDisabled: true` → the X is disabled; Escape still calls `onclose` (the caller decides; `ReportDialog` handles it in part 5).
+  - The backdrop element has class `bg-scrim`.
   - Initial focus skips the X: the first focused element is "First".
   - `bind:body` (render through a tiny test harness component or `$bindable` callback) gives the element that has the `overflow-auto` class.
   - Update the two existing wrap tests deliberately: the X is now the first focusable, so Tab from "Last" lands on the X and Shift+Tab from the X lands on "Last" (record as `Ruling:` — order now matches the visual order, X first).
@@ -166,19 +172,15 @@ Expected: FAIL (`contrast.ts` missing).
 
 - [ ] **Step 3: Implement**: the focus-on-open query excludes `[data-modal-close]` and falls back to it only when nothing else is focusable; the Tab trap still includes it. `Modal` uses `getI18n()` for the label.
 
-- [ ] **Step 4: Run** `npx vitest run src/ui` then `npm test` (every dialog test still passes: the X's name "Close"/"Đóng" equals the old buttons' names, so a test may now find two; fix those in Task 5, not here — if any test outside `src/ui` fails here, note it and leave it for Task 5).
+- [ ] **Step 4: Run** `npx vitest run src/ui` → PASS. Do not run the full suite yet; the dialog tests outside `src/ui` that now find two "Close" buttons are fixed in part 5.
 
-- [ ] **Step 5: Commit** `feat(ui): add a close button to the shared dialog`
-
----
-
-### Task 5: Apply the X across dialogs, remove duplicates, pin the daily-review footer
+#### Part 5: Apply the X across dialogs, remove duplicates, pin the daily-review footer
 
 **Files:**
-- Modify: `src/features/update/ui/UpdatePrompt.svelte`, `src/features/update/ui/UpdateSection.svelte`, `src/features/practice/ui/ResumePrompt.svelte` (each: add `showClose={false}` only), `src/features/history/ui/AttemptDetail.svelte`, `src/features/history/ui/MissedQuestionsDialog.svelte`, `src/features/report/ui/ReportDialog.svelte`, `src/features/review/ui/DailyReviewModal.svelte`, their `*.test.ts`, `src/i18n/en.json`, `src/i18n/vi.json`
+- Modify: `src/features/update/ui/UpdatePrompt.svelte`, `src/features/update/ui/UpdateSection.svelte` (also its heading `h2`→`h3`, so it sits under Settings' "About this app" `h2`), `src/features/practice/ui/ResumePrompt.svelte` (each: add `showClose={false}` only), `src/features/history/ui/AttemptDetail.svelte`, `src/features/history/ui/MissedQuestionsDialog.svelte`, `src/features/report/ui/ReportDialog.svelte`, `src/features/review/ui/DailyReviewModal.svelte`, their `*.test.ts`, `src/i18n/en.json`, `src/i18n/vi.json`
 
 **Interfaces:**
-- Consumes: `showClose`, `closeDisabled` (Task 4).
+- Consumes: `showClose`, `closeDisabled` (part 4).
 
 - [ ] **Step 1: Write the failing tests**
   - Update prompt, update confirm, resume prompt: no button named "Close"/"Đóng" from the X (the UpdatePrompt error state still has its own "Close" button: assert exactly one there).
@@ -193,7 +195,7 @@ Expected: FAIL (`contrast.ts` missing).
 
 - [ ] **Step 4: Run** the five files, then `npm test`, `npm run check`.
 
-- [ ] **Step 5: Commit** `feat(dialogs): use the shared close button and pin the review footer`
+- [ ] **Step 5: Commit** (one commit for parts 4 and 5) `feat(dialogs): add the shared close button and pin the review footer`
 
 ---
 
@@ -203,7 +205,7 @@ Expected: FAIL (`contrast.ts` missing).
 - Modify: `src/features/practice/ui/KnowledgeOverlay.svelte`, `src/features/practice/ui/PracticeSessionView.svelte`, `src/features/review/ui/ReviewScreen.svelte`, tests `src/features/practice/ui/KnowledgeOverlay.test.ts` (new; `KnowledgeOverlay.report.test.ts` stays as is), `src/features/review/ui/ReviewScreen.test.ts`, `src/i18n/en.json`, `src/i18n/vi.json`
 
 **Interfaces:**
-- Consumes: `Modal` `bind:body` (Task 4).
+- Consumes: `Modal` `bind:body` (Task 4+5).
 - Produces: `KnowledgeOverlay` prop `scrollMemory: Map<string, number>`; `PracticeSessionView` prop `scrollMemory?: Map<string, number>` (default: a new `Map` per view, i.e. per practice session) passed to the overlay; `ReviewScreen` creates one `Map` for its lifetime (one review run) and passes it to every batch's `PracticeSessionView`.
 - i18n: `practice.scrollTop` "Scroll to top" / "Lên đầu"; `practice.scrollBottom` "Scroll to bottom" / "Xuống cuối"; remove `practice.reviewClose`.
 
@@ -224,12 +226,17 @@ Expected: FAIL (`contrast.ts` missing).
 
 ---
 
-### Task 7: Toast kinds and the countdown bar
+### Task 7+8: Toast kinds, the countdown bar and show/hide effects (one task, one commit)
+
+One task because both parts write `NoticeStack.svelte` and its test.
+
+#### Part 7: Toast kinds and the countdown bar
 
 **Files:**
 - Modify: `src/ui/toast.svelte.ts`, `src/ui/toast.test.ts`, `src/app/NoticeStack.svelte`, `src/app/NoticeStack.test.ts`, `src/app/App.svelte`
 
 **Interfaces:**
+- Consumes: `animate-toast-countdown` (Task 1).
 - Produces: `type ToastKind = 'info' | 'success' | 'warning' | 'error'`; `Toast { id; key; kind: ToastKind }`; `toasts.show(key: string, kind: ToastKind = 'success')`; `Notice` gains `kind?: ToastKind` and `durationMs?: number`. `App.svelte` maps toasts with `kind: t.kind, durationMs: TOAST_MS`; the review and resume notices get neither.
 
 - [ ] **Step 1: Write the failing tests**
@@ -238,15 +245,11 @@ Expected: FAIL (`contrast.ts` missing).
 
 - [ ] **Step 2: Run** → FAIL.
 
-- [ ] **Step 3: Implement**: the bar is a full-width element shrinking with a CSS keyframe `toast-countdown` (`transform: scaleX(1)` → `scaleX(0)`, `transform-origin: left`, linear) declared in `tokens.css` `@theme` as `--animate-toast-countdown`, duration from `style:animation-duration`; the notice card gets `relative overflow-hidden`. Reduced motion is read once per render via `matchMedia` (null-safe).
+- [ ] **Step 3: Implement**: the bar is a full-width element with class `animate-toast-countdown origin-left` (keyframe from Task 1; this task does not edit `tokens.css`), duration from `style:animation-duration`; the notice card gets `relative overflow-hidden`. Reduced motion is read once per render via `matchMedia` (null-safe).
 
-- [ ] **Step 4: Run** `npx vitest run src/ui src/app`, then `npm test`.
+- [ ] **Step 4: Run** `npx vitest run src/ui src/app` → PASS.
 
-- [ ] **Step 5: Commit** `feat(toast): show a countdown bar coloured by kind`
-
----
-
-### Task 8: Toast show and hide effects
+#### Part 8: Toast show and hide effects
 
 **Files:**
 - Modify: `src/app/NoticeStack.svelte`, `src/app/NoticeStack.test.ts`
@@ -267,7 +270,7 @@ Expected: FAIL (`contrast.ts` missing).
 
 - [ ] **Step 4: Run** `npx vitest run src/app`, then `npm test`, `npm run check`.
 
-- [ ] **Step 5: Commit** `feat(toast): animate notices in and out`
+- [ ] **Step 5: Commit** (one commit for parts 7 and 8) `feat(toast): show a countdown bar by kind and animate notices`
 
 ---
 
