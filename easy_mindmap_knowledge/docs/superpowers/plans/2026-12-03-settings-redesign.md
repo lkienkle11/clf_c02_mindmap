@@ -60,11 +60,11 @@
 - Create: `src/assets/app-mark.png`, `src/features/settings/ui/ThemePreview.svelte`, `src/features/settings/ui/ThemePreview.test.ts`
 
 **Interfaces:**
-- Produces: `ThemePreview.svelte` with props `{ variant: 'light' | 'dark' | 'system'; class?: string }`; renders one `aria-hidden="true"` wrapper with `data-preview={variant}`. Tailwind utilities `fill-preview-light-*` / `fill-preview-dark-*` / `fill-preview-dot-*`. Asset `src/assets/app-mark.png` (206×206).
+- Produces: `ThemePreview.svelte` with props `{ variant: 'light' | 'dark' | 'system'; class?: string }`; renders one `aria-hidden="true"` wrapper with `data-preview={variant}`. Tailwind utilities `fill-preview-light-*` / `fill-preview-dark-*` / `fill-preview-dot-*`. Asset `src/assets/app-mark.png` (206×206). Token `--color-primary-ring-soft` (utility `ring-primary-ring-soft`), used by Task 3.
 
-- [ ] **Step 1: Write failing tests.** `tokens.test.ts`: `it('defines fixed preview colours that dark mode does not override')`: each of the 17 names below appears in the `@theme` block with its value, and none appears inside the `:root[data-theme='dark']` block. Values: `--color-preview-light-canvas #f9fafb`, `-chrome #ffffff`, `-line #e5e7eb`, `-ink #9ca3af`, `-node #1d4ed8`, `-done #16a34a`, `-soft #dbeafe`; `--color-preview-dark-canvas #111827`, `-chrome #1f2937`, `-line #374151`, `-ink #4b5563`, `-node #60a5fa`, `-done #22c55e`, `-soft #1e3a8a`; `--color-preview-dot-close #ef4444`, `-min #f59e0b`, `-max #22c55e`. `ThemePreview.test.ts`: `it('is hidden from assistive technology')`; `it('draws the light palette for light')` (some element has class `fill-preview-light-canvas`, none has `fill-preview-dark-canvas`); `it('draws both palettes for system, the dark one clipped to the right half')` (both classes present; the dark drawing sits inside an element with a `clip-path`).
+- [ ] **Step 1: Write failing tests.** `tokens.test.ts`: `it('defines fixed preview colours that dark mode does not override')`: each of the 17 names below appears in the `@theme` block with its value, and none appears inside the `:root[data-theme='dark']` block. Values: `--color-preview-light-canvas #f9fafb`, `-chrome #ffffff`, `-line #e5e7eb`, `-ink #9ca3af`, `-node #1d4ed8`, `-done #16a34a`, `-soft #dbeafe`; `--color-preview-dark-canvas #111827`, `-chrome #1f2937`, `-line #374151`, `-ink #4b5563`, `-node #60a5fa`, `-done #22c55e`, `-soft #1e3a8a`; `--color-preview-dot-close #ef4444`, `-min #f59e0b`, `-max #22c55e`. Also `it('defines a soft primary ring for both themes')`: `--color-primary-ring-soft` is `rgb(29 78 216 / 0.22)` in the `@theme` block and `rgb(96 165 250 / 0.22)` in the dark block. `ThemePreview.test.ts`: `it('is hidden from assistive technology')`; `it('draws the light palette for light')` (some element has class `fill-preview-light-canvas`, none has `fill-preview-dark-canvas`); `it('draws both palettes for system, the dark one clipped to the right half')` (both classes present; the dark drawing sits inside an element with a `clip-path`).
 - [ ] **Step 2: Run** `npx vitest run src/ui/tokens.test.ts src/features/settings/ui/ThemePreview.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Add the tokens. Write `ThemePreview` as one inline SVG, `viewBox="0 0 160 100"` and `preserveAspectRatio="xMidYMid slice"`, drawn like the mockup's `#mini` symbol: title bar with three dots, a mind map of five nodes, a lesson pane with four lines and a button. Use only preview utilities. For `system`, draw light, then dark clipped with `clipPath` to `x >= 80`.
+- [ ] **Step 3: Implement.** Add the tokens (the 17 preview colours and `--color-primary-ring-soft`). Write `ThemePreview` as one inline SVG, `viewBox="0 0 160 100"` and `preserveAspectRatio="xMidYMid slice"`, drawn like the mockup's `#mini` symbol: title bar with three dots, a mind map of five nodes, a lesson pane with four lines and a button. Use only preview utilities. For `system`, draw light, then dark clipped with `clipPath` to `x >= 80`.
 - [ ] **Step 4: Create the asset** with `sips -c 206 206 src-tauri/icons/128x128@2x.png --out src/assets/app-mark.png` (centre crop to the opaque square, pixels 25 to 230). Check it with `sips -g pixelWidth -g pixelHeight src/assets/app-mark.png`; expected 206 and 206.
 - [ ] **Step 5: Run** the tests, then `npm test && npm run check`. Expected: PASS, 0 errors.
 - [ ] **Step 6: Commit** `feat(settings): add the theme preview drawing and its fixed colours`.
@@ -85,7 +85,7 @@
   - `it('lifts cards only when motion is allowed')`: card classes contain `motion-safe:hover:-translate-y-0.5` and no bare `hover:-translate-y`.
   - `it('draws the tick as a Phosphor icon')`: the `choice-check` element contains `svg[viewBox="0 0 256 256"]`.
 - [ ] **Step 2: Run** `npx vitest run src/features/settings/ui/ChoiceGroup.test.ts`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.** Layout `grid gap-3.5`, `grid-cols-2` or `grid-cols-3`. Card: `relative cursor-pointer rounded-xl border-[1.5px] border-border-subtle bg-surface p-2 hover:border-border`. Checked: `border-primary` plus a 3px soft ring from a new token `--color-primary-ring-soft` (add it to `tokens.css` with light `rgb(29 78 216 / 0.22)` and dark `rgb(96 165 250 / 0.22)`, as `ring-3 ring-primary-ring-soft`). Focus: `has-[:focus-visible]:outline-2 outline-offset-2 outline-ring`. Tick: 22px round `bg-primary text-primary-foreground` at top 14px and right 14px, `ph/check-bold` `size-3.5`, `z-10`. Inputs stay visually hidden native radios.
+- [ ] **Step 3: Implement.** Layout `grid gap-3.5`, `grid-cols-2` or `grid-cols-3`. Card: `relative cursor-pointer rounded-xl border-[1.5px] border-border-subtle bg-surface p-2 hover:border-border`. Checked: `border-primary` plus a 3px soft ring `ring-3 ring-primary-ring-soft` (the token comes from Task 2; Task 3 does not edit `tokens.css`). Focus: `has-[:focus-visible]:outline-2 outline-offset-2 outline-ring`. Tick: 22px round `bg-primary text-primary-foreground` at top 14px and right 14px, `ph/check-bold` `size-3.5`, `z-10`. Inputs stay visually hidden native radios.
 - [ ] **Step 4: Run** the file, then `npm test && npm run check`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(settings): turn the choice group into radio cards`.
 
@@ -235,10 +235,9 @@
 
 ## Task order
 
-Files decide the order. `tokens.css` is edited by Tasks 2, 3 and 5; the i18n files by Tasks 4, 5 and 6; `SettingsScreen` by Tasks 4 and 5; `WhatsNew` by Tasks 1 and 5.
+Files decide the order. `tokens.css` is edited by Tasks 2 and 5; the i18n files by Tasks 4, 5 and 6; `SettingsScreen` by Tasks 4 and 5; `WhatsNew` by Tasks 1 and 5. Tasks running in the same round touch no common file and each runs in its own worktree.
 
 1. Round 1: Task 1 (every later task uses its icons).
-2. Round 2, in parallel: Task 2, Task 6, Task 7 (no shared files).
-3. Round 3: Task 3 (after Task 2, `tokens.css`).
-4. Round 4: Task 4 (after Tasks 2, 3 and 6).
-5. Round 5: Task 5 (after Task 4).
+2. Round 2, in parallel: Task 2, Task 3, Task 6 (no shared files; Task 3 only uses the ring token's class name, which Task 2 defines, and the merge brings them together).
+3. Round 3, in parallel: Task 4 (after Tasks 2, 3 and 6), Task 7 (after Task 1; mind map files only).
+4. Round 4: Task 5 (after Task 4).
