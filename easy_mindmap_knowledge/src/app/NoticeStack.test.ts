@@ -224,3 +224,26 @@ describe('NoticeStack', () => {
     expect(animate.mock.calls.some(([, options]) => animationDuration(options) > 0)).toBe(false);
   });
 });
+
+describe('NoticeStack without Web Animations (as in plain jsdom app tests)', () => {
+  it('removes one of two notices without throwing from the flip animation', async () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault(); };
+    window.addEventListener('error', onError);
+    try {
+      const notices = renderNoticeChanges();
+      notices.set('first', { id: 'first', text: 'First notice', onclose: vi.fn() });
+      notices.set('second', { id: 'second', text: 'Second notice', onclose: vi.fn() });
+      await tick();
+      notices.delete('first');
+      await tick();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(errors).toEqual([]);
+      expect(screen.queryByText('First notice')).not.toBeInTheDocument();
+      expect(screen.getByText('Second notice')).toBeInTheDocument();
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+});
