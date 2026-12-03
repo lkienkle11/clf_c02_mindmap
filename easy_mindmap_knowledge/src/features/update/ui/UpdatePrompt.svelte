@@ -64,7 +64,7 @@
 
 {#if controller}
 
-<Modal {open} title={i18n.t('update.modal.title')} {onclose}>
+<Modal {open} title={i18n.t('update.modal.title')} {onclose} showClose={false}>
   {#if controller.status === 'error'}
     <p role="alert" class="font-medium text-danger">{i18n.t(errorKey)}</p>
   {:else if busy || controller.status === 'ready'}

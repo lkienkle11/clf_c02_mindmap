@@ -112,9 +112,14 @@ describe('MissedQuestionsDialog', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
   });
 
-  it('closes from the Close button', async () => {
+  it('has one Close X button alongside Previous and Next, and closes', async () => {
     const { onclose } = await mount();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const closeBtns = screen.getAllByRole('button', { name: 'Close' });
+    expect(closeBtns).toHaveLength(1);
+    expect(closeBtns[0]).toHaveAttribute('data-modal-close');
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+    await userEvent.click(closeBtns[0]);
     expect(onclose).toHaveBeenCalled();
   });
 });

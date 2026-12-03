@@ -50,6 +50,8 @@
     {#if needsTicks}
       <p id={hintId} class="text-sm text-muted-foreground">{i18n.t('review.customHint')}</p>
     {/if}
+  </div>
+  {#snippet footer()}
     <div class="flex flex-wrap justify-end gap-3">
       {#if variant === 'daily' && ondismiss}
         <Button variant="ghost" class="mr-auto" onclick={ondismiss}>{i18n.t('review.dismissToday')}</Button>
@@ -57,5 +59,5 @@
       <Button variant="secondary" onclick={onlater}>{i18n.t('review.later')}</Button>
       <Button disabled={needsTicks} aria-describedby={needsTicks ? hintId : undefined} onclick={start}>{i18n.t('review.start')}</Button>
     </div>
-  </div>
+  {/snippet}
 </Modal>
