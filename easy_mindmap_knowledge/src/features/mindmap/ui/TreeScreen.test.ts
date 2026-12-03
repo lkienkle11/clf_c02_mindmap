@@ -97,7 +97,7 @@ describe('TreeScreen', () => {
     const locked = screen.getByRole('button', { name: /Score 80% or higher in compute to unlock/ });
     expect(locked).toHaveAttribute('tabindex', '0');
     expect(locked).toHaveAttribute('aria-disabled', 'true');
-    expect(within(locked).getByText('🔒')).toBeInTheDocument();
+    expect(locked.querySelector('[data-icon="lock"]')).not.toBeNull();
     expect(locked.querySelector('title')).toHaveTextContent('Score 80% or higher in compute to unlock');
     await fireEvent.click(locked);
     await fireEvent.keyDown(locked, { key: 'Enter' });
@@ -364,7 +364,7 @@ describe('TreeScreen checkpoint nodes', () => {
     const cp = screen.getByRole('button', { name: /^Checkpoint 1/ });
     expect(cp).toHaveAttribute('aria-disabled', 'true');
     expect(cp).toHaveAccessibleName(/Locked/);
-    expect(within(cp).getByText('🔒')).toBeInTheDocument();
+    expect(cp.querySelector('[data-icon="lock"]')).not.toBeNull();
     expect(cp.querySelector('title')).toHaveTextContent('Finish all topics in group 1 first');
     await fireEvent.click(cp);
     await fireEvent.keyDown(cp, { key: 'Enter' });
