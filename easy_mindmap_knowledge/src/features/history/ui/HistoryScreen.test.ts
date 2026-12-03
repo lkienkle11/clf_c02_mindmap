@@ -100,7 +100,10 @@ describe('HistoryScreen', () => {
     const table = await screen.findByRole('table', { name: 'Attempts' });
     expect(within(table).getAllByRole('row')).toHaveLength(2);
     expect(screen.getByText('Topic: storage')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove filter: storage' }));
+    const removeFilter = screen.getByRole('button', { name: 'Remove filter: storage' });
+    expect(removeFilter.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
+    expect(screen.queryByText('✕')).toBeNull();
+    await userEvent.click(removeFilter);
     expect(appState.route).toEqual({ view: 'history' });
     await waitFor(() => expect(within(screen.getByRole('table', { name: 'Attempts' })).getAllByRole('row')).toHaveLength(5));
     expect(screen.queryByText('Topic: storage')).not.toBeInTheDocument();

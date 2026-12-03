@@ -140,6 +140,7 @@ describe('KnowledgeOverlay keyboard access', () => {
     await open('compute');
     for (const name of ['Scroll to top', 'Scroll to bottom']) {
       const button = within(dialogOf()).getByRole('button', { name });
+      expect(button.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
       expect(button).not.toHaveAttribute('title');
       expect(button).toHaveClass('group');
       const tip = button.querySelector('[data-tooltip]')!;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import IconX from '~icons/ph/x-bold';
   import type { AppState } from '@/app/app-state.svelte';
   import type { Services } from '@/app/composition';
   import { getI18n } from '@/i18n/i18n.svelte';
@@ -80,7 +81,7 @@
           aria-label={i18n.t('history.filter.remove', { topic: topicName(filterTopic) })}
           class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full hover:bg-leaf-next/20 focus-visible:outline-2 focus-visible:outline-ring"
           onclick={() => appState.open({ view: 'history' })}
-        ><span aria-hidden="true">✕</span></button>
+        ><IconX class="size-4" aria-hidden="true" /></button>
       </span>
     </div>
   {/if}
