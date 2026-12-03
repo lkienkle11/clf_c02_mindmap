@@ -126,3 +126,40 @@ describe('page colours', () => {
     expect(css).toMatch(/html\s*\{[^}]*background-color:\s*var\(--color-background\);[^}]*color:\s*var\(--color-foreground\);/);
   });
 });
+
+describe('theme preview colours', () => {
+  const themeBlock = css.slice(css.indexOf('@theme {'), css.indexOf(':root'));
+  const darkBlock = css.slice(css.indexOf(":root[data-theme='dark']"));
+
+  const PREVIEW: [string, string][] = [
+    ['--color-preview-light-canvas', '#f9fafb'],
+    ['--color-preview-light-chrome', '#ffffff'],
+    ['--color-preview-light-line', '#e5e7eb'],
+    ['--color-preview-light-ink', '#9ca3af'],
+    ['--color-preview-light-node', '#1d4ed8'],
+    ['--color-preview-light-done', '#16a34a'],
+    ['--color-preview-light-soft', '#dbeafe'],
+    ['--color-preview-dark-canvas', '#111827'],
+    ['--color-preview-dark-chrome', '#1f2937'],
+    ['--color-preview-dark-line', '#374151'],
+    ['--color-preview-dark-ink', '#4b5563'],
+    ['--color-preview-dark-node', '#60a5fa'],
+    ['--color-preview-dark-done', '#22c55e'],
+    ['--color-preview-dark-soft', '#1e3a8a'],
+    ['--color-preview-dot-close', '#ef4444'],
+    ['--color-preview-dot-min', '#f59e0b'],
+    ['--color-preview-dot-max', '#22c55e'],
+  ];
+
+  it('defines fixed preview colours that dark mode does not override', () => {
+    for (const [name, value] of PREVIEW) {
+      expect(themeBlock, name).toContain(`${name}: ${value};`);
+      expect(darkBlock, `${name} in dark block`).not.toContain(`${name}:`);
+    }
+  });
+
+  it('defines a soft primary ring for both themes', () => {
+    expect(themeBlock).toContain('--color-primary-ring-soft: rgb(29 78 216 / 0.22);');
+    expect(darkBlock).toContain('--color-primary-ring-soft: rgb(96 165 250 / 0.22);');
+  });
+});
