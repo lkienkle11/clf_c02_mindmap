@@ -48,6 +48,28 @@
   --color-toast-warning: #eab308;
   --color-toast-error: #b91c1c;
 
+  /* Soft primary ring for selected cards (primary at about 22% alpha) */
+  --color-primary-ring-soft: rgb(29 78 216 / 0.22);
+
+  /* Theme preview drawings: fixed in both themes, so a light preview stays light in dark mode */
+  --color-preview-light-canvas: #f9fafb;
+  --color-preview-light-chrome: #ffffff;
+  --color-preview-light-line: #e5e7eb;
+  --color-preview-light-ink: #9ca3af;
+  --color-preview-light-node: #1d4ed8;
+  --color-preview-light-done: #16a34a;
+  --color-preview-light-soft: #dbeafe;
+  --color-preview-dark-canvas: #111827;
+  --color-preview-dark-chrome: #1f2937;
+  --color-preview-dark-line: #374151;
+  --color-preview-dark-ink: #4b5563;
+  --color-preview-dark-node: #60a5fa;
+  --color-preview-dark-done: #22c55e;
+  --color-preview-dark-soft: #1e3a8a;
+  --color-preview-dot-close: #ef4444;
+  --color-preview-dot-min: #f59e0b;
+  --color-preview-dot-max: #22c55e;
+
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --animate-water-flow: water-flow 1.6s linear infinite;
@@ -120,6 +142,8 @@
   --color-toast-success: #22c55e;
   --color-toast-warning: #facc15;
   --color-toast-error: #f87171;
+
+  --color-primary-ring-soft: rgb(96 165 250 / 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
