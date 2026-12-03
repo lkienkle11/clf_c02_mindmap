@@ -32,5 +32,49 @@ describe('toasts', () => {
     toasts.show('b');
     toasts.dismiss(toasts.items[0].id);
     expect(toasts.items.map((t) => t.key)).toEqual(['b']);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('does not dismiss a paused toast and resumes with the remaining time', () => {
+    toasts.show('a');
+    const [{ id }] = toasts.items;
+
+    vi.advanceTimersByTime(1000);
+    toasts.pause(id);
+    vi.advanceTimersByTime(TOAST_MS);
+    expect(toasts.items.map((t) => t.key)).toEqual(['a']);
+
+    toasts.resume(id);
+    vi.advanceTimersByTime(TOAST_MS - 1001);
+    expect(toasts.items.map((t) => t.key)).toEqual(['a']);
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it('leaves no timer behind when a paused toast is dismissed', () => {
+    toasts.show('a');
+    const [{ id }] = toasts.items;
+    toasts.pause(id);
+    toasts.dismiss(id);
+    toasts.resume(id);
+    expect(vi.getTimerCount()).toBe(0);
+
+    toasts.show('b');
+    vi.advanceTimersByTime(TOAST_MS - 1);
+    expect(toasts.items.map((t) => t.key)).toEqual(['b']);
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it('clears active and paused toasts and cancels their timers', () => {
+    toasts.show('a');
+    toasts.show('b');
+    const [{ id }] = toasts.items;
+    toasts.pause(id);
+
+    toasts.clear();
+    toasts.resume(id);
+    expect(toasts.items).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

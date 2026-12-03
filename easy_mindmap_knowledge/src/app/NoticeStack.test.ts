@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/svelte';
+import { fireEvent, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
@@ -43,7 +43,7 @@ describe('NoticeStack', () => {
     const items = within(stack).getAllByRole('status');
     expect(items).toHaveLength(2);
     for (const item of items) expect(item.className).not.toMatch(/\bfixed\b/); // only the stack is positioned
-    await userEvent.click(within(items[1]).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(items[1]).getByRole('button', { name: 'Dismiss notification' }));
     expect(closeB).toHaveBeenCalledOnce();
     expect(closeA).not.toHaveBeenCalled();
   });
@@ -51,6 +51,68 @@ describe('NoticeStack', () => {
   it('renders nothing without notices', () => {
     renderWithI18n(NoticeStack, { notices: [] });
     expect(screen.queryByTestId('notices')).not.toBeInTheDocument();
+  });
+
+  it('closes with an icon X named "Dismiss notification" and a "Close" tooltip', () => {
+    renderWithI18n(NoticeStack, {
+      notices: [{ id: 'toast', text: 'New notice', onclose: vi.fn() }],
+    });
+
+    const button = screen.getByRole('button', { name: 'Dismiss notification' });
+    expect(button.querySelector('svg[viewBox="0 0 256 256"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(button.querySelector('[data-tooltip]')).toHaveTextContent(/^Close$/);
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  });
+
+  it('shows an icon for each kind and treats a notice without a kind as info', () => {
+    renderWithI18n(NoticeStack, {
+      notices: [
+        { id: 'default', text: 'Default notice', onclose: vi.fn(), durationMs: 4000 },
+        { id: 'info', text: 'Info notice', onclose: vi.fn(), kind: 'info' },
+        { id: 'success', text: 'Success notice', onclose: vi.fn(), kind: 'success' },
+        { id: 'warning', text: 'Warning notice', onclose: vi.fn(), kind: 'warning' },
+        { id: 'error', text: 'Error notice', onclose: vi.fn(), kind: 'error' },
+      ],
+    });
+
+    const cards = screen.getAllByRole('status');
+    expect(cards.map((card) => card.dataset.kind)).toEqual(['info', 'info', 'success', 'warning', 'error']);
+    for (const card of cards) {
+      const icon = card.firstElementChild?.querySelector('svg[viewBox="0 0 256 256"]');
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(screen.getByTestId('notice-countdown')).toHaveClass('bg-toast-info');
+  });
+
+  it('pauses on pointer enter and focus, and resumes on leave and blur', async () => {
+    const onpause = vi.fn();
+    const onresume = vi.fn();
+    renderWithI18n(NoticeStack, {
+      notices: [{ id: 'toast', text: 'Timed notice', onclose: vi.fn(), onpause, onresume, durationMs: 4000 }],
+    });
+
+    const card = screen.getByRole('status');
+    const button = within(card).getByRole('button');
+    const bar = screen.getByTestId('notice-countdown');
+    const paused = '[animation-play-state:paused]';
+
+    await fireEvent.pointerEnter(card);
+    expect(onpause).toHaveBeenCalledTimes(1);
+    expect(bar).toHaveClass(paused);
+    await fireEvent.pointerLeave(card);
+    expect(onresume).toHaveBeenCalledTimes(1);
+    expect(bar).not.toHaveClass(paused);
+
+    await fireEvent.focusIn(button);
+    expect(onpause).toHaveBeenCalledTimes(2);
+    expect(bar).toHaveClass(paused);
+    await fireEvent.pointerEnter(card);
+    await fireEvent.pointerLeave(card);
+    expect(onresume).toHaveBeenCalledTimes(1);
+    expect(bar).toHaveClass(paused);
+    await fireEvent.focusOut(button, { relatedTarget: document.body });
+    expect(onresume).toHaveBeenCalledTimes(2);
+    expect(bar).not.toHaveClass(paused);
   });
 
   it('anchors the decorative warning countdown to the card bottom for its full duration', () => {
@@ -61,9 +123,10 @@ describe('NoticeStack', () => {
     const bar = screen.getByTestId('notice-countdown');
     expect(bar).toHaveAttribute('aria-hidden', 'true');
     expect(bar).toHaveClass('bg-toast-warning', 'absolute', 'bottom-0', 'left-0', 'w-full');
-    expect(bar).toHaveClass('animate-toast-countdown', 'origin-left');
+    expect(bar).toHaveClass('motion-safe:animate-toast-countdown', 'origin-left');
     expect(bar.style.animationDuration).toBe('4000ms');
-    expect(screen.getByRole('status')).toHaveClass('relative', 'overflow-hidden');
+    expect(bar.parentElement).toHaveClass('absolute', 'inset-0', 'overflow-hidden', 'rounded-[inherit]');
+    expect(screen.getByRole('status')).toHaveClass('relative');
   });
 
   it.each([
@@ -122,7 +185,7 @@ describe('NoticeStack', () => {
     )).toBe(true);
   });
 
-  it.each(['Close', 'Escape'])('can dismiss an entering toast with %s exactly once', async (method) => {
+  it.each(['Dismiss notification', 'Escape'])('can dismiss an entering toast with %s exactly once', async (method) => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     const notices = renderNoticeChanges();
     const onclose = vi.fn(() => { notices.delete('toast'); });
@@ -132,7 +195,7 @@ describe('NoticeStack', () => {
     expect(entryIndex).toBeGreaterThanOrEqual(0);
     animate.mock.results[entryIndex].value.currentTime = 50;
 
-    const button = screen.getByRole('button', { name: 'Close' });
+    const button = screen.getByRole('button', { name: 'Dismiss notification' });
     if (method === 'Escape') {
       button.focus();
       await userEvent.keyboard('{Escape}');

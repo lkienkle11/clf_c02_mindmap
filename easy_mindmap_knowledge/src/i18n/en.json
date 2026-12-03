@@ -1,6 +1,7 @@
 {
   "app.title": "AWS CLF-C02 Mindmap",
   "common.close": "Close",
+  "common.dismissNotice": "Dismiss notification",
   "common.cancel": "Cancel",
   "common.retry": "Try again",
   "common.loading": "Loading...",
