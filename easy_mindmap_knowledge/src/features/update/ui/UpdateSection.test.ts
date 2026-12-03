@@ -38,6 +38,115 @@ function gatedUpdater(info: UpdateInfo) {
 }
 
 describe('UpdateSection', () => {
+  it('shows the idle status and an enabled check button', () => {
+    const controller = new UpdateController(makeFakeUpdater());
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Not checked yet.');
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
+  });
+
+  it('disables the check button and spins the status icon only when motion is allowed', async () => {
+    const controller = new UpdateController(makeFakeUpdater());
+    const check = controller.check();
+    renderWithI18n(UpdateSection, { controller });
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Checking for updates…');
+    expect(status.querySelector('svg[aria-hidden="true"]')).toHaveClass('motion-safe:animate-spin');
+    expect(status.querySelector('svg')).not.toHaveClass('animate-spin');
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    await check;
+  });
+
+  it('shows a check-circle and an enabled check button when up to date', async () => {
+    const controller = new UpdateController(makeFakeUpdater());
+    await controller.check();
+    renderWithI18n(UpdateSection, { controller });
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('You are on the latest version.');
+    expect(status.querySelector('svg[aria-hidden="true"] path[d^="M224 128a96"][opacity]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
+  });
+
+  it('shows an available update and download action without a check button', async () => {
+    const controller = new UpdateController(makeFakeUpdater({ update: found(null) }));
+    await controller.check();
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Version 1.2.0 is available.');
+    expect(screen.getByRole('button', { name: 'Download update' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  });
+
+  it('keeps the available version and progress visible without a check button while downloading', async () => {
+    const controller = new UpdateController(makeFakeUpdater({ update: found(null) }));
+    await controller.check();
+    const download = controller.download();
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Version 1.2.0 is available.');
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+    await download;
+  });
+
+  it('shows a status icon and the install action without a check button when ready', async () => {
+    const controller = new UpdateController(makeFakeUpdater({ update: found(null) }));
+    await controller.check();
+    await controller.download();
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('status').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Install update' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  });
+
+  it('shows a status icon and progress without a check button while installing', async () => {
+    const controller = new UpdateController(makeFakeUpdater({ update: found(null) }));
+    await controller.check();
+    await controller.download();
+    const install = controller.install();
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('status').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Installing…' })).toBeDisabled();
+    expect(screen.getByRole('progressbar', { name: 'Installing…' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+    await install;
+  });
+
+  it('offers exactly one Try again button and no check button after an error', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const controller = new UpdateController(makeFakeUpdater({ failCheck: true }));
+    await controller.check();
+    logged.mockRestore();
+    renderWithI18n(UpdateSection, { controller });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Could not check for updates. Check your connection and try again.');
+    expect(alert.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  });
+
+  it('checks for updates when the check button is clicked', async () => {
+    const fake = makeFakeUpdater();
+    const controller = new UpdateController(fake);
+    renderWithI18n(UpdateSection, { controller });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(fake.calls).toEqual(['check']);
+  });
+
+  it('keeps the visually hidden Updates heading accessible', () => {
+    const controller = new UpdateController(makeFakeUpdater());
+    renderWithI18n(UpdateSection, { controller });
+
+    expect(screen.getByRole('heading', { name: 'Updates', level: 3 })).toHaveClass('sr-only');
+  });
+
   it('shows the notes of an available update', async () => {
     await mount({
       update: { version: '1.2.0', sizeBytes: null, notes: '### Tiếng Việt\n- Khởi động nhanh hơn\n' },

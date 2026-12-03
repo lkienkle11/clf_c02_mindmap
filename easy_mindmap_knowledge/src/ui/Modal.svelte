@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { tick } from 'svelte';
+  import IconX from '~icons/ph/x-bold';
   import { getI18n } from '@/i18n/i18n.svelte';
   import { cn } from './cn';
   import IconTip from './IconTip.svelte';
@@ -152,10 +153,7 @@
             onclick={onclose}
             class="group absolute -right-2 -top-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
+            <IconX class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('common.close')} />
           </button>
         {/if}

@@ -54,7 +54,15 @@ describe('WhatsNew', () => {
   it('when folded, puts the list in a closed details whose summary holds the heading', () => {
     renderWithI18n(WhatsNew, { installedVersion: '0.3.0', changelog: CHANGELOG, folded: true });
     const heading = screen.getByRole('heading', { name: 'Release history', level: 3 });
-    const outer = heading.closest('summary')!.closest('details')!;
+    const summary = heading.closest('summary')!;
+    const outer = summary.closest('details')!;
+    expect(summary.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
+    expect(summary.firstElementChild?.matches('svg[aria-hidden="true"]')).toBe(true);
+    expect(summary.firstElementChild?.querySelector('path[opacity]')).not.toBeNull();
+    const caret = summary.lastElementChild;
+    expect(caret?.matches('svg[viewBox="0 0 256 256"][aria-hidden="true"]')).toBe(true);
+    expect(caret).toHaveClass('group-open:rotate-90', 'motion-safe:transition-transform');
+    expect(caret).not.toHaveClass('transition-transform');
     expect(outer.open).toBe(false);
     const versions = [...outer.querySelectorAll('details')];
     expect(versions.map((d) => d.open)).toEqual([true, false, false]);

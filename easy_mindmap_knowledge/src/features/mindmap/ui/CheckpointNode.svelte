@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 
 <script lang="ts">
+  import IconLock from '~icons/ph/lock-simple-fill';
   import type { CheckpointState } from '@/features/exam';
   import { getI18n } from '@/i18n/i18n.svelte';
   import { CHECKPOINT_H, CHECKPOINT_LABEL_OFFSET, CHECKPOINT_RING, CHECKPOINT_W } from './checkpoint-node-size';
@@ -34,7 +35,7 @@
   );
   const reason = $derived(i18n.t('mindmap.checkpoint.lockedReason', { group: groupIndex }));
   const ariaLabel = $derived(locked ? `${label}, ${stateText}. ${reason}` : `${label}, ${stateText}`);
-  const icons = { locked: '🔒', available: '▶', passed: '✓' } as const;
+  const icons = { available: '▶', passed: '✓' } as const;
   const tones = {
     locked: 'fill-leaf-locked-soft stroke-border',
     available: 'fill-leaf-next-soft stroke-leaf-next',
@@ -74,7 +75,11 @@
     stroke-width="2.5"
   />
   <rect x={x - W / 2} y={y - H / 2} width={W} height={H} rx="12" class={tones[state]} stroke-width="2.5" stroke-dasharray={locked ? '5 4' : undefined} />
-  <text x={x - W / 2 + 20} y={y + 5} text-anchor="middle" font-size="15" class={inks[state]}>{icons[state]}</text>
+  {#if state === 'locked'}
+    <IconLock x={x - W / 2 + 20 - 7} y={y - 7} width="14" height="14" class="{inks.locked} text-leaf-locked-ink" data-icon="lock" aria-hidden="true" />
+  {:else}
+    <text x={x - W / 2 + 20} y={y + 5} text-anchor="middle" font-size="15" class={inks[state]}>{icons[state]}</text>
+  {/if}
   <text x={x - W / 2 + CHECKPOINT_LABEL_OFFSET} y={y - 2} font-size="12" font-weight="700" class={inks[state]}>{label}</text>
   <text x={x - W / 2 + CHECKPOINT_LABEL_OFFSET} y={y + 13} font-size="10" class={inks[state]}>{stateText}</text>
 </g>

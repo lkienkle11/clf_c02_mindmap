@@ -36,6 +36,8 @@ describe('Modal', () => {
     const d = screen.getByRole('dialog');
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(d).toHaveAccessibleName('Hi');
+    const closeButton = d.querySelector('[data-modal-close]')!;
+    expect(closeButton.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
     unmount();
     mountModal({ open: false, title: 'Hi', onclose: () => {}, children: body });
     expect(screen.queryByRole('dialog')).toBeNull();
