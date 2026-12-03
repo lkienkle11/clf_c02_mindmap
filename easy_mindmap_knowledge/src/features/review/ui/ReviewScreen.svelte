@@ -17,6 +17,8 @@
   const session = $derived(run?.session);
   let busy = $state(false);
   let alert = $state<string | null>(null);
+  // One run, one memory: a topic reopened in a later batch of this run starts where the learner left it.
+  const scrollMemory = new Map<string, number>();
 
   // No run to show (e.g. the route was opened directly): go home.
   $effect(() => {
@@ -83,7 +85,7 @@
         {/snippet}
       </PracticeResult>
     {:else}
-      <PracticeSessionView {services} {appState} {session} />
+      <PracticeSessionView {services} {appState} {session} {scrollMemory} />
     {/if}
   {/key}
 {/if}

@@ -22,9 +22,11 @@
     session: PracticeSession;
     /** Exam mode has no knowledge review at all, so the button is not offered (not just disabled). */
     hideKnowledge?: boolean;
+    /** Knowledge-dialog scroll positions for the run this view belongs to. A review passes one map to all its batches. */
+    scrollMemory?: Map<string, number>;
   }
 
-  let { services, appState, session, hideKnowledge = false }: Props = $props();
+  let { services, appState, session, hideKnowledge = false, scrollMemory = new Map<string, number>() }: Props = $props();
 
   const i18n = getI18n();
   const questionsById = $derived(new Map(services.catalog.questions.map((q) => [q.id, q])));
@@ -199,7 +201,7 @@
   </div>
 </div>
 
-<KnowledgeOverlay {services} topicId={knowledgeTopicId} open={session.knowledgeOpen} {timeLeft} showClockNotice={!isReview} onclose={() => session.closeKnowledge()} onreportchange={(open) => (open ? session.beginReport() : session.endReport())} />
+<KnowledgeOverlay {services} topicId={knowledgeTopicId} open={session.knowledgeOpen} {timeLeft} showClockNotice={!isReview} {scrollMemory} onclose={() => session.closeKnowledge()} onreportchange={(open) => (open ? session.beginReport() : session.endReport())} />
 
 <Modal open={submitOpen} title={i18n.t('practice.submitTitle')} onclose={() => (submitOpen = false)}>
   <p class="mb-5">
