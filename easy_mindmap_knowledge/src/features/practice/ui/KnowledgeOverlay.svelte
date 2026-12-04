@@ -139,7 +139,10 @@
     cancelJump();
     const top = Math.max(0, lessonTops()[index] ?? 0);
     jump = { index, top };
-    jumpTimer = setTimeout(cancelJump, 1_500);
+    jumpTimer = setTimeout(() => {
+      cancelJump();
+      updateSpy();
+    }, 1_500);
     const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     if (typeof scrollArea.scrollTo === 'function') {
       scrollArea.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });

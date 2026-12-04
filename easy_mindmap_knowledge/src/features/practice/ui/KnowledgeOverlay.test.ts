@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -295,6 +296,29 @@ describe('KnowledgeOverlay lesson picker', () => {
     body.scrollTop = 250;
     await fireEvent.scroll(body);
     expect(within(dlg).getByRole('button', { name: 'Lessons, 2. Lambda' })).toBeInTheDocument();
+  });
+
+  it('updates the label at the safety timeout after manual scrolling interrupts a jump', async () => {
+    const { open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+    const body = bodyOf(dlg);
+    stubArticleTops(dlg, [0, 250, 500]);
+    body.scrollTo = vi.fn();
+    vi.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    const trigger = within(dlg).getByRole('button', { name: 'Lessons, 1. EC2 basics' });
+    await user.click(trigger);
+    await user.click(within(dlg).getByRole('option', { name: '3. EC2 video' }));
+    expect(body.scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'smooth' });
+
+    body.scrollTop = 250;
+    await fireEvent.scroll(body);
+    expect(trigger).toHaveAccessibleName('Lessons, 3. EC2 video');
+
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(trigger).toHaveAccessibleName('Lessons, 2. Lambda');
   });
 
   it.each([

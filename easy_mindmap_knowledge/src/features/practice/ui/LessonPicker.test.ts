@@ -40,6 +40,7 @@ describe('LessonPicker', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const search = screen.getByRole('combobox');
     const listbox = screen.getByRole('listbox', { name: 'Bài học' });
+    expect(trigger).toHaveAttribute('aria-controls', listbox.id);
     expect(search).toHaveFocus();
     expect(search).toHaveAttribute('aria-expanded', 'true');
     expect(search).toHaveAttribute('aria-controls', listbox.id);

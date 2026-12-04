@@ -45,8 +45,14 @@
 
   /** Radios do not fire `change` when already checked, so clicking the selected one clears it. */
   async function clearRadio(input: HTMLInputElement): Promise<void> {
+    const { position } = item;
     input.checked = false;
-    if (await choose([])) onannounce(i18n.t('practice.cleared'));
+    if (!(await choose([]))) return;
+    if (session.questions[position]?.selected.includes(input.value)) {
+      input.checked = true;
+      return;
+    }
+    onannounce(i18n.t('practice.cleared'));
   }
   async function clickRadio(key: string, e: MouseEvent & { currentTarget: HTMLInputElement }): Promise<void> {
     if (!item.selected.includes(key)) return;

@@ -234,7 +234,11 @@
     <div bind:this={panel} class="mx-auto w-full max-w-3xl px-6 pt-10 pb-9">
       {#if current && question}
         {#key current.position}
-          <QuestionPanel {session} item={current} {question} onannounce={(text) => (announcement = text)} />
+          <QuestionPanel {session} item={current} {question} onannounce={async (text) => {
+            announcement = '';
+            await tick();
+            announcement = text;
+          }} />
         {/key}
       {/if}
     </div>

@@ -244,6 +244,33 @@ describe('QuestionPanel selection rules', () => {
     ]);
   });
 
+  it('keeps the radio checked without announcing a clear while submission is in flight', async () => {
+    const user = userEvent.setup();
+    const { services, session, pos, onannounce } = await renderSessionPanel(false);
+    const radio = input('A');
+    await user.click(radio);
+    expect(radio).toBeChecked();
+
+    let releaseSubmit!: () => void;
+    const pendingSubmit = new Promise<void>((resolve) => { releaseSubmit = resolve; });
+    const attempts = services.repos.attempts;
+    const markSubmitted = attempts.markSubmitted.bind(attempts);
+    vi.spyOn(attempts, 'markSubmitted').mockImplementationOnce(async (...args) => {
+      await pendingSubmit;
+      return markSubmitted(...args);
+    });
+    const submission = session.submit('manual');
+    try {
+      await user.click(radio);
+      expect(session.questions[pos].selected).toEqual(['A']);
+      expect(radio).toBeChecked();
+      expect(onannounce).not.toHaveBeenCalled();
+    } finally {
+      releaseSubmit();
+      await submission;
+    }
+  });
+
   it('restores the selection and shows an error toast when clearing fails', async () => {
     const user = userEvent.setup();
     const { services, session, pos, onannounce } = await renderSessionPanel(false);
