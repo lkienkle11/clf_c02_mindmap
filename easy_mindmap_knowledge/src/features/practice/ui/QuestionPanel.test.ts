@@ -192,6 +192,35 @@ describe('QuestionPanel selection rules', () => {
     await vi.waitFor(() => expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.'));
   });
 
+  it('pressing Enter on the checked radio clears a single-choice answer', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false, 'vi');
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input('A').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+    await vi.waitFor(() => expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.'));
+  });
+
+  it('pressing Enter on an unchecked radio changes nothing', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false);
+    await user.click(input('A'));
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input('B').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(session.questions[pos].selected).toEqual(['A']);
+    expect(input('A')).toBeChecked();
+    expect(input('B')).not.toBeChecked();
+    expect(onannounce).not.toHaveBeenCalled();
+  });
+
   it('switches a single-choice answer to another option', async () => {
     const user = userEvent.setup();
     const { session, pos } = await renderSessionPanel(false);

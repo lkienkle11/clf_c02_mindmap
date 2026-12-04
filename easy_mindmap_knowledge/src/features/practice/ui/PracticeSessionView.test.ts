@@ -320,6 +320,15 @@ describe('PracticeSessionView', () => {
     expect(status).toHaveTextContent('Question 3 of 3');
   });
 
+  it('opens the next question scrolled to the top of the middle band', async () => {
+    await mount();
+    const band = document.querySelector('legend')!.closest<HTMLElement>('.overflow-y-auto')!;
+    band.scrollTop = 240;
+    await userEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('LEGEND'));
+    expect(band.scrollTop).toBe(0);
+  });
+
   it('completes a whole attempt with the keyboard only', async () => {
     const env = await mount();
     const tabTo = async (match: (el: Element) => boolean) => {

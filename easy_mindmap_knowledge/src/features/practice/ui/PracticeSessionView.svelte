@@ -137,11 +137,13 @@
     return () => window.removeEventListener('resize', measure);
   }
 
-  /** Navigate, tell screen readers which question this is, and move focus to its legend. */
+  /** Navigate, tell screen readers which question this is, open it at the top, and move focus to its legend. */
   async function go(index: number): Promise<void> {
     session.goTo(index);
     announcement = i18n.t('practice.questionAnnounce', { current: session.index + 1, total });
     await tick();
+    // The middle band (the panel's parent) is the scroll container; without this the next question opens scrolled.
+    if (panel?.parentElement) panel.parentElement.scrollTop = 0;
     panel?.querySelector<HTMLElement>('legend')?.focus();
   }
 
