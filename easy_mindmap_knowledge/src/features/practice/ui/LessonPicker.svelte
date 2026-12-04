@@ -156,7 +156,7 @@
     bind:this={triggerEl}
     type="button"
     aria-expanded={open}
-    aria-controls={open ? panelId : undefined}
+    aria-controls={open ? listId : undefined}
     aria-haspopup="listbox"
     aria-label={currentLabel ? `${i18n.t('practice.lessonList')}, ${currentLabel}` : i18n.t('practice.lessonList')}
     onclick={() => {

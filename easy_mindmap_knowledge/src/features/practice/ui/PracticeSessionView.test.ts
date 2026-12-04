@@ -320,6 +320,28 @@ describe('PracticeSessionView', () => {
     expect(status).toHaveTextContent('Question 3 of 3');
   });
 
+  it('announces consecutive clears on the same question', async () => {
+    await mount();
+    const user = userEvent.setup();
+    const radio = screen.getAllByRole('radio')[0];
+    const status = screen.getByTestId('question-announcement');
+    await user.click(radio);
+    await user.click(radio);
+    expect(status).toHaveTextContent('Selection cleared.');
+    await user.click(radio);
+    expect(radio).toBeChecked();
+
+    const announcements: (string | null)[] = [];
+    const observer = new MutationObserver(() => { announcements.push(status.textContent); });
+    observer.observe(status, { characterData: true, childList: true, subtree: true });
+    try {
+      await user.click(radio);
+      expect(announcements).toEqual(['', 'Selection cleared.']);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('opens the next question scrolled to the top of the middle band', async () => {
     await mount();
     const band = document.querySelector('legend')!.closest<HTMLElement>('.overflow-y-auto')!;
