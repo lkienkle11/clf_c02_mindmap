@@ -165,6 +165,19 @@ describe('QuestionPanel selection rules', () => {
     expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.');
   });
 
+  it('clicking the checked radio is not canceled, so the browser keeps it unchecked', async () => {
+    const user = userEvent.setup();
+    const { session, pos } = await renderSessionPanel(false);
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    input('A').dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+  });
+
   it('switches a single-choice answer to another option', async () => {
     const user = userEvent.setup();
     const { session, pos } = await renderSessionPanel(false);
