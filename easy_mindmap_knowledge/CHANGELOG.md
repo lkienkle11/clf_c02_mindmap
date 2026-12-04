@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0
+
+### English
+- The exam screen is reorganised into three bands. The title and clock stay at the top, the question and answers scroll in the middle, and the question strip and buttons stay at the bottom. Nothing jumps while you answer.
+- A new question strip shows every question as a thin bar in one row. Answered, unanswered and current questions have different bars. Bars grow under the mouse and a tooltip names the question; click a bar to go to that question. You can also use the arrow keys, Home and End.
+- A new "⋯" button holds the knowledge review and the help powers (show the correct answer, remove 2 wrong answers). A help you cannot use is greyed out and tells you why.
+- When 5 minutes or less are left, the clock turns into a warning pill.
+- Clicking the selected answer of a single-choice question, or pressing Space or Enter on it, clears it. A multi-choice question no longer lets you pick more answers than it asks for; a short notice tells you the limit.
+- Messages such as save errors now appear as notices in the corner instead of inside the page.
+- The knowledge review dialog shows the remaining time next to its X button. It also has a new lesson picker: search for a lesson by name, choose it with the mouse or the keyboard, and the dialog jumps to it. As you scroll, the picker shows the lesson you are reading.
+
+### Tiếng Việt
+- Màn hình làm bài được chia thành ba vùng. Tiêu đề và đồng hồ cố định ở trên, câu hỏi và đáp án cuộn ở giữa, dải câu hỏi và các nút cố định ở dưới. Giao diện không còn xô lệch khi làm bài.
+- Dải câu hỏi mới hiện mọi câu thành các vạch mảnh trên một hàng. Câu đã làm, chưa làm và câu hiện tại có vạch khác nhau. Vạch phóng to khi rê chuột, có chú thích tên câu; bấm vào vạch để chuyển tới câu đó. Bạn cũng dùng được phím mũi tên, Home và End.
+- Nút "⋯" mới chứa phần ôn kiến thức và các quyền trợ giúp (hiện đáp án đúng, loại 2 đáp án sai). Quyền trợ giúp không dùng được sẽ bị làm mờ và cho biết lý do.
+- Khi còn 5 phút trở xuống, đồng hồ đổi sang dạng nhãn cảnh báo.
+- Ở câu một đáp án, bấm lại đáp án đang chọn, hoặc nhấn Space hay Enter trên đáp án đó, sẽ bỏ chọn. Câu nhiều đáp án không cho chọn quá số đáp án yêu cầu; một thông báo ngắn cho biết giới hạn.
+- Các thông báo như lỗi lưu giờ hiện ở góc màn hình thay vì nằm trong trang.
+- Hộp ôn kiến thức hiện thời gian còn lại cạnh nút X. Hộp còn có ô chọn bài học mới: tìm bài theo tên, chọn bằng chuột hoặc bàn phím, và nội dung nhảy tới bài đó. Khi bạn cuộn, ô chọn hiện bài bạn đang đọc.
+
 ## 0.4.0
 
 ### English
