@@ -75,7 +75,7 @@ const DYNAMIC: Record<string, string[]> = {
 const PENDING_R0: string[] = [
   'practice.pickLimit', 'practice.cleared',
   'practice.stripAnswered', 'practice.stripLegendDone', 'practice.stripLegendTodo', 'practice.stripTip', 'practice.stripDone', 'practice.stripTodo',
-  'practice.options', 'practice.help.revealShort', 'practice.help.eliminateShort', 'practice.help.alreadyRevealed',
+  'practice.options', 'practice.help.revealShort', 'practice.help.eliminateShort', 'practice.help.alreadyRevealed', 'practice.help.alreadyEliminated',
   'practice.lessonSearch', 'practice.lessonSearchClear', 'practice.lessonList', 'practice.lessonNone',
 ];
 

@@ -437,5 +437,6 @@
   "practice.lessonSearch": "Tìm bài học…",
   "practice.lessonSearchClear": "Xóa tìm kiếm",
   "practice.lessonList": "Bài học",
-  "practice.lessonNone": "Không tìm thấy bài nào"
+  "practice.lessonNone": "Không tìm thấy bài nào",
+  "practice.help.alreadyEliminated": "Câu này đã loại đáp án sai."
 }

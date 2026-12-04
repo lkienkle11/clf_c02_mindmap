@@ -437,5 +437,6 @@
   "practice.lessonSearch": "Search lessons…",
   "practice.lessonSearchClear": "Clear search",
   "practice.lessonList": "Lessons",
-  "practice.lessonNone": "No lesson found"
+  "practice.lessonNone": "No lesson found",
+  "practice.help.alreadyEliminated": "Wrong answers are already removed for this question."
 }
