@@ -37,7 +37,8 @@
   );
   const pickerLessons = $derived(lessons.map((lesson) => ({ id: lesson.id, title: lesson.title[i18n.locale] })));
   let currentLesson = $state(0);
-  let jumping = false;
+  const jumpTolerance = 2;
+  let jump: { index: number; top: number } | undefined;
   let jumpTimer: ReturnType<typeof setTimeout> | undefined;
 
   const body =
@@ -67,20 +68,9 @@
   }
 
   function cancelJump(): void {
-    jumping = false;
-    if (jumpTimer !== undefined) {
-      clearTimeout(jumpTimer);
-      jumpTimer = undefined;
-    }
-  }
-
-  function startJump(): void {
-    cancelJump();
-    jumping = true;
-    jumpTimer = setTimeout(() => {
-      jumping = false;
-      jumpTimer = undefined;
-    }, 600);
+    jump = undefined;
+    clearTimeout(jumpTimer);
+    jumpTimer = undefined;
   }
 
   function lessonTops(): number[] {
@@ -94,8 +84,21 @@
 
   function updateSpy(): void {
     if (!scrollArea || lessons.length === 0) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollArea;
+    if (jump) {
+      const target = Math.min(jump.top, Math.max(0, scrollHeight - clientHeight));
+      if (Math.abs(scrollTop - target) <= jumpTolerance) {
+        clearTimeout(jumpTimer);
+        jumpTimer = undefined;
+        // Keep the chosen label through any final scroll events at the landing position.
+        currentLesson = jump.index;
+        return;
+      }
+      if (jumpTimer !== undefined) return;
+      jump = undefined;
+    }
     const tops = lessonTops();
-    currentLesson = tops.some((t) => t > 0) ? spyLesson(tops, scrollArea.scrollTop, scrollArea.clientHeight) : 0;
+    currentLesson = tops.some((t) => t > 0) ? spyLesson(tops, scrollTop + jumpTolerance, clientHeight) : 0;
   }
 
   // Runs while the body still exists: the Modal unmounts it only after this overlay's `open` turns false.
@@ -123,29 +126,27 @@
   $effect(() => {
     const el = scrollArea;
     if (!el) return;
-    const onScroll = () => {
-      if (!jumping) updateSpy();
-    };
-    const onScrollEnd = () => cancelJump();
-    el.addEventListener('scroll', onScroll, { passive: true });
-    el.addEventListener('scrollend', onScrollEnd);
+    el.addEventListener('scroll', updateSpy, { passive: true });
     return () => {
-      el.removeEventListener('scroll', onScroll);
-      el.removeEventListener('scrollend', onScrollEnd);
+      el.removeEventListener('scroll', updateSpy);
+      cancelJump();
     };
   });
 
   function jumpToLesson(index: number): void {
     currentLesson = index;
     if (!scrollArea) return;
-    startJump();
+    cancelJump();
     const top = Math.max(0, lessonTops()[index] ?? 0);
+    jump = { index, top };
+    jumpTimer = setTimeout(cancelJump, 1_500);
     const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     if (typeof scrollArea.scrollTo === 'function') {
       scrollArea.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
     } else {
       scrollArea.scrollTop = top;
     }
+    updateSpy();
   }
 
   function scrollBody(to: 'top' | 'bottom'): void {
