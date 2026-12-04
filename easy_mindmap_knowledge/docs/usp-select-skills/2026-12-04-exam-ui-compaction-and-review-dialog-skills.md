@@ -58,3 +58,23 @@
 - design-system
 - refactoring
 - superpowers:systematic-debugging
+
+## STEP 4 (bổ sung 2026-12-04, owner: "vẫn thiếu ? bổ sung vào ?"):
+- diff-type-subagents
+- superpowers:verification-before-completion
+- superpowers:requesting-code-review
+- ui-ux-pro-max
+- web-research
+
+## CHOOSEN SKILLS FOR THIS TASK (bổ sung 2026-12-04, owner: "vẫn thiếu thế nhỉ ?")
+- superpowers:dispatching-parallel-agents --- Step 4, rounds 1-2 run two tasks at the same time
+- superpowers:receiving-code-review --- Step 4 and 6, check each review finding before fixing it, no blind agreement
+- structure-codebase --- Step 4, where the new strip, menu, picker files and their logic modules go
+- select-skills-usp --- every step, the per-step skill gate itself
+
+## STEP 4 (bổ sung lần 2, 2026-12-04):
+- superpowers:using-git-worktrees
+- superpowers:dispatching-parallel-agents
+- superpowers:receiving-code-review
+- structure-codebase
+- select-skills-usp
