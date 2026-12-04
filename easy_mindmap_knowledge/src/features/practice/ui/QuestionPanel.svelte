@@ -52,9 +52,12 @@
     if (!item.selected.includes(key)) return;
     await clearRadio(e.currentTarget);
   }
-  /** Chromium fires no click for Space on a checked radio, so Space clears it here; preventDefault stops the page scrolling. */
-  async function clearOnSpace(key: string, e: KeyboardEvent & { currentTarget: HTMLInputElement }): Promise<void> {
-    if (e.key !== ' ' || !item.selected.includes(key)) return;
+  /**
+   * Chromium fires no click for Space on a checked radio, and Enter never toggles a radio, so both keys clear the
+   * selected option here; preventDefault stops the page scrolling (Space) or a form submit (Enter).
+   */
+  async function clearOnKey(key: string, e: KeyboardEvent & { currentTarget: HTMLInputElement }): Promise<void> {
+    if ((e.key !== ' ' && e.key !== 'Enter') || !item.selected.includes(key)) return;
     e.preventDefault();
     await clearRadio(e.currentTarget);
   }
@@ -91,7 +94,7 @@
         {#if item.multi}
           <input class="mt-0.5 size-5" type="checkbox" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onchange={(e) => toggle(key, e.currentTarget)} />
         {:else}
-          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onclick={(e) => clickRadio(key, e)} onkeydown={(e) => clearOnSpace(key, e)} onchange={() => choose([key])} />
+          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onclick={(e) => clickRadio(key, e)} onkeydown={(e) => clearOnKey(key, e)} onchange={() => choose([key])} />
         {/if}
         <span class="flex flex-col gap-1" lang="en">
           <span lang="en">{textOf(key)}</span>
