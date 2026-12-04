@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { loadCatalog } from '@/content/load-catalog';
 import { makeTreeRawCatalog } from '@/testing/fixtures';
@@ -204,5 +204,125 @@ describe('KnowledgeOverlay header clock', () => {
     const timer = within(dialogOf()).getByRole('timer');
     expect(timer).toHaveTextContent('04:59');
     expect(timer).toHaveClass('text-clock-warning');
+  });
+});
+
+describe('KnowledgeOverlay lesson picker', () => {
+  function stubArticleTops(dlg: HTMLElement, tops: number[]) {
+    const articles = within(dlg).getAllByRole('article');
+    articles.forEach((article, i) => {
+      Object.defineProperty(article, 'offsetTop', { value: tops[i] ?? 0, configurable: true });
+    });
+    return articles;
+  }
+
+  it('first Escape closes the picker, the second closes the dialog', async () => {
+    const user = userEvent.setup();
+    const { onclose, open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+
+    const trigger = within(dlg).getByRole('button', { name: '1. EC2 basics' });
+    await user.click(trigger);
+    expect(within(dlg).getByRole('listbox')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(onclose).not.toHaveBeenCalled();
+    expect(within(dlg).queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rows have no title attribute', async () => {
+    const user = userEvent.setup();
+    const { open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+
+    await user.click(within(dlg).getByRole('button', { name: '1. EC2 basics' }));
+    for (const option of within(dlg).getAllByRole('option')) {
+      expect(option).not.toHaveAttribute('title');
+    }
+  });
+
+  it('the label follows the scrolled lesson', async () => {
+    const { open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+    const body = bodyOf(dlg);
+    stubArticleTops(dlg, [0, 500, 1200]);
+
+    body.scrollTop = 450;
+    await fireEvent.scroll(body);
+    expect(within(dlg).getByRole('button', { name: '2. Lambda' })).toBeInTheDocument();
+
+    body.scrollTop = 1150;
+    await fireEvent.scroll(body);
+    expect(within(dlg).getByRole('button', { name: '3. EC2 video' })).toBeInTheDocument();
+  });
+
+  it('a chosen jump sets body scrollTop to the lesson start and locks scroll-spy until scrollend', async () => {
+    const user = userEvent.setup();
+    const { open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+    const body = bodyOf(dlg);
+    stubArticleTops(dlg, [0, 500, 1200]);
+
+    await user.click(within(dlg).getByRole('button', { name: '1. EC2 basics' }));
+    await user.click(within(dlg).getByRole('option', { name: /EC2 video/ }));
+
+    expect(body.scrollTop).toBe(1200);
+    const trigger = within(dlg).getByRole('button', { name: '3. EC2 video' });
+    expect(trigger).toBeInTheDocument();
+
+    // Intermediate scroll events during smooth scroll must not flicker the label back to an earlier lesson.
+    body.scrollTop = 450;
+    await fireEvent.scroll(body);
+    expect(within(dlg).getByRole('button', { name: '3. EC2 video' })).toBeInTheDocument();
+
+    await fireEvent(body, new Event('scrollend'));
+    await fireEvent.scroll(body);
+    expect(within(dlg).getByRole('button', { name: '2. Lambda' })).toBeInTheDocument();
+  });
+
+  it('shows the picker for a one-lesson topic and hides it when there are no lessons', async () => {
+    const { open } = await setup();
+    const single = await open('cloud-concepts');
+    expect(within(dialogOf()).getByRole('button', { name: '1. Cloud intro' })).toBeInTheDocument();
+    single.unmount();
+
+    await open('storage');
+    const dlg = dialogOf();
+    expect(within(dlg).getByText('There are no lessons for this topic.')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('button', { name: /^1\./ })).not.toBeInTheDocument();
+  });
+
+  it('uses smooth scrollTo for a chosen jump, auto under reduced motion, and unlocks after 600ms without scrollend', async () => {
+    const user = userEvent.setup();
+    const { open } = await setup();
+    await open('compute');
+    const dlg = dialogOf();
+    const body = bodyOf(dlg);
+    stubArticleTops(dlg, [0, 500, 1200]);
+
+    const scrollTo = vi.fn();
+    body.scrollTo = scrollTo;
+
+    await user.click(within(dlg).getByRole('button', { name: '1. EC2 basics' }));
+    await user.click(within(dlg).getByRole('option', { name: /Lambda/ }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
+
+    // Wait 600ms for the fallback jump unlock when scrollend does not fire.
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    body.scrollTop = 0;
+    await fireEvent.scroll(body);
+    expect(within(dlg).getByRole('button', { name: '1. EC2 basics' })).toBeInTheDocument();
+
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+    await user.click(within(dlg).getByRole('button', { name: '1. EC2 basics' }));
+    await user.click(within(dlg).getByRole('option', { name: /EC2 video/ }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1200, behavior: 'auto' });
   });
 });

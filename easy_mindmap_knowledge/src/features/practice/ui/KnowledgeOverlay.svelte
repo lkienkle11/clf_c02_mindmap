@@ -10,6 +10,8 @@
   import Button from '@/ui/Button.svelte';
   import IconTip from '@/ui/IconTip.svelte';
   import Modal from '@/ui/Modal.svelte';
+  import LessonPicker from './LessonPicker.svelte';
+  import { spyLesson } from './lesson-picker';
 
   interface Props {
     services: Services;
@@ -33,9 +35,21 @@
   const lessons = $derived(
     topicId === null ? [] : [...services.catalog.lessonsOf(topicId)].sort((a, b) => a.order - b.order),
   );
+  const pickerLessons = $derived(lessons.map((lesson) => ({ id: lesson.id, title: lesson.title[i18n.locale] })));
+  let currentLesson = $state(0);
+  let jumping = false;
+  let jumpTimer: ReturnType<typeof setTimeout> | undefined;
 
   const body =
     'space-y-3 leading-relaxed [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6';
+
+  const articleNodes: (HTMLElement | undefined)[] = [];
+  const trackArticle = (index: number) => (node: HTMLElement) => {
+    articleNodes[index] = node;
+    return () => {
+      if (articleNodes[index] === node) articleNodes[index] = undefined;
+    };
+  };
 
   // One un-clipped content block per lesson article (title + body): a plain block that grows with its content,
   // never the scrolling modal body, so the screenshot is not cut. The report button and dialog sit outside it.
@@ -52,8 +66,41 @@
     return doc.body.innerHTML;
   }
 
+  function cancelJump(): void {
+    jumping = false;
+    if (jumpTimer !== undefined) {
+      clearTimeout(jumpTimer);
+      jumpTimer = undefined;
+    }
+  }
+
+  function startJump(): void {
+    cancelJump();
+    jumping = true;
+    jumpTimer = setTimeout(() => {
+      jumping = false;
+      jumpTimer = undefined;
+    }, 600);
+  }
+
+  function lessonTops(): number[] {
+    if (!scrollArea) return [];
+    const base = articleNodes[0] && articleNodes[0].offsetParent !== scrollArea ? scrollArea.offsetTop : 0;
+    return lessons.map((_, i) => {
+      const node = articleNodes[i];
+      return node ? node.offsetTop - base : 0;
+    });
+  }
+
+  function updateSpy(): void {
+    if (!scrollArea || lessons.length === 0) return;
+    const tops = lessonTops();
+    currentLesson = tops.some((t) => t > 0) ? spyLesson(tops, scrollArea.scrollTop, scrollArea.clientHeight) : 0;
+  }
+
   // Runs while the body still exists: the Modal unmounts it only after this overlay's `open` turns false.
   function close(): void {
+    cancelJump();
     if (topicId !== null && scrollArea) scrollMemory.set(topicId, scrollArea.scrollTop);
     onclose();
   }
@@ -61,21 +108,69 @@
   // Once the dialog is open, put the learner back where they stopped for this topic, never past the content's end.
   $effect(() => {
     const el = scrollArea;
-    if (!open || !el || topicId === null) return;
+    if (!open || !el || topicId === null) {
+      cancelJump();
+      currentLesson = 0;
+      return;
+    }
     const saved = scrollMemory.get(topicId) ?? 0;
     void tick().then(() => {
       el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight));
+      updateSpy();
     });
   });
 
+  $effect(() => {
+    const el = scrollArea;
+    if (!el) return;
+    const onScroll = () => {
+      if (!jumping) updateSpy();
+    };
+    const onScrollEnd = () => cancelJump();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('scrollend', onScrollEnd);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('scrollend', onScrollEnd);
+    };
+  });
+
+  function jumpToLesson(index: number): void {
+    currentLesson = index;
+    if (!scrollArea) return;
+    startJump();
+    const top = Math.max(0, lessonTops()[index] ?? 0);
+    const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    if (typeof scrollArea.scrollTo === 'function') {
+      scrollArea.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    } else {
+      scrollArea.scrollTop = top;
+    }
+  }
+
   function scrollBody(to: 'top' | 'bottom'): void {
     if (!scrollArea) return;
+    cancelJump();
     const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     scrollArea.scrollTo({ top: to === 'top' ? 0 : scrollArea.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 </script>
 
-<Modal bind:body={scrollArea} initialFocus="body" {open} title={i18n.t('practice.reviewKnowledge')} onclose={close} closeOnBackdrop>
+{#snippet pickerSubheader()}
+  <div class="mb-4 border-b border-border-subtle pb-3">
+    <LessonPicker lessons={pickerLessons} current={currentLesson} onchoose={jumpToLesson} />
+  </div>
+{/snippet}
+
+<Modal
+  bind:body={scrollArea}
+  initialFocus="body"
+  {open}
+  title={i18n.t('practice.reviewKnowledge')}
+  subheader={lessons.length > 0 ? pickerSubheader : undefined}
+  onclose={close}
+  closeOnBackdrop
+>
   {#snippet headerExtra()}
     {#if timeLeft !== null}
       <span
@@ -91,8 +186,8 @@
       </span>
     {/if}
   {/snippet}
-  {#each lessons as lesson (lesson.id)}
-    <article class="mb-6">
+  {#each lessons as lesson, index (lesson.id)}
+    <article {@attach trackArticle(index)} class="mb-6">
       <div {@attach content(lesson.id)}>
         <h3 class="mb-2 text-lg font-semibold">{lesson.title[i18n.locale]}</h3>
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- bundled, trusted content; raw HTML is escaped by renderLessonBody -->
