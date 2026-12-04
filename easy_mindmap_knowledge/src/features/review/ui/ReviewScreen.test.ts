@@ -5,6 +5,7 @@ import { makeReviewEnv } from '@/testing/review-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
 import { ReviewRun } from '../index';
 import type { ReviewPlan } from '../index';
+import { toasts } from '@/ui/toast.svelte';
 import ReviewScreen from './ReviewScreen.svelte';
 
 type Env = Awaited<ReturnType<typeof makeReviewEnv>>;
@@ -29,10 +30,19 @@ async function submitBatch(run: ReviewRun) {
   await screen.findByRole('heading', { name: 'Review result' });
 }
 
+/** Opens the question screen's options menu and chooses an item, with a real pointer sequence. */
+async function chooseFromOptions(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: 'Options' }));
+  await userEvent.click(screen.getByRole('menuitem', { name }));
+}
+
 /** The Modal's scrolling body: the only part of the dialog with `overflow-auto`. */
 const bodyOf = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('.overflow-auto')!;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  toasts.clear();
+  vi.restoreAllMocks();
+});
 
 describe('ReviewScreen', () => {
   it('shows the first batch with its progress and no timer', async () => {
@@ -100,14 +110,14 @@ describe('ReviewScreen', () => {
   it('Review knowledge shows the lesson of the CURRENT question\'s topic', async () => {
     const { run } = await mount({ batches: [['storage-0', 'compute-0']], total: 2 });
     expect(run.session.index).toBe(0);
-    await userEvent.click(await screen.findByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     let dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     expect(within(dlg).getByRole('heading', { name: 'S3 buckets' })).toBeInTheDocument();
     expect(within(dlg).queryByText('EC2 basics')).not.toBeInTheDocument();
     expect(within(dlg).queryByText(/clock keeps running/)).not.toBeInTheDocument();
     await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next question' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     expect(within(dlg).getByRole('heading', { name: 'EC2 basics' })).toBeInTheDocument();
     expect(within(dlg).queryByText('S3 buckets')).not.toBeInTheDocument();
@@ -118,23 +128,42 @@ describe('ReviewScreen', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
     const { run } = await mount({ batches: [['storage-0'], ['storage-1']], total: 2 });
-    await userEvent.click(await screen.findByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     let dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     bodyOf(dlg).scrollTop = 300;
     await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     await submitBatch(run);
     await userEvent.click(screen.getByRole('button', { name: 'Review next batch (1 left)' }));
     expect(await screen.findByText('Batch 2 of 2')).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     await waitFor(() => expect(bodyOf(dlg).scrollTop).toBe(300));
   });
 
   it('disables Review knowledge with a reason for a question without a topic', async () => {
-    await mount({ batches: [['qnull']], total: 1 });
-    const btn = await screen.findByRole('button', { name: 'Review knowledge' });
-    expect(btn).toBeDisabled();
-    expect(screen.getByText('This question has no lesson to review.')).toBeInTheDocument();
+    const { run } = await mount({ batches: [['qnull']], total: 1 });
+    await chooseFromOptions('Review knowledge');
+    const item = screen.getByRole('menuitem', { name: 'Review knowledge' });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription('This question has no lesson to review.');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('This question has no lesson to review.');
+    expect(run.session.knowledgeOpen).toBe(false);
+  });
+
+  it('shows the batch line inside the top band of the question screen', async () => {
+    await mount();
+    const band = await screen.findByTestId('session-top-band');
+    expect(band).toHaveAttribute('data-mode', 'review');
+    expect(within(band).getByText('Batch 1 of 2')).toBeInTheDocument();
+  });
+
+  it('reports a failed next batch as a toast, not an inline alert', async () => {
+    const { run } = await mount();
+    await submitBatch(run);
+    vi.spyOn(run, 'nextBatch').mockRejectedValue(new Error('disk full'));
+    await userEvent.click(screen.getByRole('button', { name: 'Review next batch (8 left)' }));
+    await waitFor(() => expect(toasts.items).toContainEqual(expect.objectContaining({ key: 'review.nextFailed', kind: 'error' })));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('sends the user back to the tree when there is no run', async () => {

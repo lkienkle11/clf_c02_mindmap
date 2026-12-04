@@ -163,3 +163,46 @@ describe('theme preview colours', () => {
     expect(darkBlock).toContain('--color-primary-ring-soft: rgb(96 165 250 / 0.22);');
   });
 });
+
+describe('question screen tokens', () => {
+  const lightBlock = css.slice(css.indexOf('@theme {'), css.indexOf(':root'));
+  const darkBlock = css.slice(css.indexOf(":root[data-theme='dark']"));
+
+  const NEW_TOKENS = [
+    'header',
+    'header-foreground',
+    'header-muted',
+    'header-inset',
+    'mode-practice',
+    'mode-review',
+    'mode-checkpoint',
+    'mode-capstone',
+    'reading',
+    'rail',
+    'strip-pending',
+    'row-selected',
+    'clock-warning',
+  ];
+
+  it.each(NEW_TOKENS)('defines --color-%s in the light and dark blocks', (name) => {
+    expect(lightBlock, `${name} in light block`).toMatch(new RegExp(`--color-${name}:`));
+    expect(darkBlock, `${name} in dark block`).toMatch(new RegExp(`--color-${name}:`));
+  });
+
+  // [foreground, background, minimum ratio]
+  const PAIRS: [string, string, number][] = [
+    ['header-foreground', 'header', 4.5],
+    ['header-muted', 'header', 4.5],
+    ['clock-warning', 'leaf-review-soft', 4.5],
+    ['clock-warning', 'surface', 4.5],
+    ['strip-pending', 'rail', 3],
+    ['primary', 'rail', 3],
+  ];
+
+  describe.each(['light', 'dark'] as const)('%s theme pairs', (mode) => {
+    it.each(PAIRS)('%s on %s reaches %s:1', (fg, bg, min) => {
+      const theme = themes[mode];
+      expect(contrastRatio(theme[fg], theme[bg]), `${mode} ${fg}/${bg}`).toBeGreaterThanOrEqual(min);
+    });
+  });
+});

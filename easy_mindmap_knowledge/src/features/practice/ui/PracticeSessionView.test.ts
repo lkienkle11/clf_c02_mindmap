@@ -3,23 +3,31 @@ import { screen, within, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { makePracticeEnv } from '@/testing/practice-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
+import { toasts } from '@/ui/toast.svelte';
 import { DEFAULT_PRACTICE_OPTIONS, PracticeSession } from '../index';
 import type { PracticeOptions } from '../index';
 import PracticeSessionView from './PracticeSessionView.svelte';
 
 type Env = Awaited<ReturnType<typeof makePracticeEnv>>;
 
-async function mount(options: Partial<PracticeOptions> = {}, envOpts: Parameters<typeof makePracticeEnv>[0] = {}) {
+async function mount(options: Partial<PracticeOptions> = {}, envOpts: Parameters<typeof makePracticeEnv>[0] = {}, locale: 'en' | 'vi' = 'en') {
   const env = await makePracticeEnv(envOpts);
   const session = await PracticeSession.start(env.services, 'compute', { ...DEFAULT_PRACTICE_OPTIONS, ...options }, () => env.appState.refresh());
-  const { unmount } = renderWithI18n(PracticeSessionView, { services: env.services, appState: env.appState, session });
+  const { unmount } = renderWithI18n(PracticeSessionView, { services: env.services, appState: env.appState, session }, locale);
   return { ...env, session, unmount };
+}
+
+/** Opens the bottom bar's options menu and chooses an item, with a real pointer sequence. */
+async function chooseFromOptions(name: string | RegExp) {
+  await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+  await userEvent.click(screen.getByRole('menuitem', { name }));
 }
 
 const labelsOf = (group: HTMLElement, role: 'radio' | 'checkbox') => within(group).getAllByRole(role).map((el) => el.closest('label')?.textContent?.trim());
 const textOf = (env: Env, id: string, key: string) => env.services.catalog.questions.find((q) => q.id === id)!.options.find((o) => o.key === key)!.text;
 
 afterEach(() => {
+  toasts.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -70,12 +78,14 @@ describe('PracticeSessionView', () => {
     expect(env.session.questions[pos].selected).toEqual(['B']);
   });
 
-  it('shows an inline alert and reverts the control when saving fails', async () => {
+  it('shows an error toast and reverts the control when saving fails', async () => {
     const env = await mount({}, { failSaveAnswer: true });
     const q = env.session.questions[0];
     const name = textOf(env, q.questionId, q.optionOrder[0]);
     await userEvent.click(screen.getByRole(q.multi ? 'checkbox' : 'radio', { name }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your answer');
+    await waitFor(() =>
+      expect(toasts.items).toEqual([expect.objectContaining({ key: 'practice.selectFailed', kind: 'error' })]),
+    );
     expect(screen.getByRole(q.multi ? 'checkbox' : 'radio', { name })).not.toBeChecked();
     expect(env.session.questions[0].selected).toEqual([]);
   });
@@ -121,23 +131,26 @@ describe('PracticeSessionView', () => {
     expect(screen.getByRole('heading', { level: 1, name: env.services.catalog.topic('capstone').title.en })).toBeInTheDocument();
   });
 
-  it('disables Review knowledge with a visible reason when it is not allowed', async () => {
-    await mount({ allowReview: false });
-    const btn = screen.getByRole('button', { name: /Review knowledge/ });
-    expect(btn).toBeDisabled();
-    expect(screen.getByText('Not allowed in this attempt')).toBeVisible();
-    expect(btn.getAttribute('aria-describedby')).toBeTruthy();
+  it('disables Review knowledge with its reason when it is not allowed', async () => {
+    const env = await mount({ allowReview: false });
+    await chooseFromOptions(/Review knowledge/);
+    const item = screen.getByRole('menuitem', { name: /Review knowledge/ });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription('Not allowed in this attempt');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Not allowed in this attempt');
+    expect(env.session.knowledgeOpen).toBe(false);
   });
 
   it('opens a read-only knowledge overlay when allowed, without marking anything read', async () => {
     const env = await mount({ allowReview: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     const dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
     expect(env.session.knowledgeOpen).toBe(true);
     expect(within(dlg).getByText('EC2 basics')).toBeInTheDocument();
     expect(within(dlg).getByText('servers')).toBeInTheDocument();
     expect(within(dlg).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(dlg).getByText('The clock keeps running while you review.')).toBeInTheDocument();
+    expect(within(dlg).queryByText('The clock keeps running while you review.')).not.toBeInTheDocument();
+    expect(within(dlg).queryByRole('timer')).not.toBeInTheDocument();
     expect(within(dlg).queryByRole('button', { name: /complete/i })).not.toBeInTheDocument();
     await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     expect(env.session.knowledgeOpen).toBe(false);
@@ -145,16 +158,27 @@ describe('PracticeSessionView', () => {
     expect(env.markReadCalls).toEqual([]);
   });
 
+  it('shows the remaining time in the knowledge dialog title row for a timed run', async () => {
+    await mount({ allowReview: true, limitMs: 600_000 });
+    await chooseFromOptions('Review knowledge');
+    const dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    expect(within(dlg).queryByText('The clock keeps running while you review.')).not.toBeInTheDocument();
+    const timer = within(dlg).getByRole('timer');
+    const close = within(dlg).getByRole('button', { name: 'Close' });
+    expect(timer).toHaveTextContent('10:00');
+    expect(timer.parentElement).toBe(close.parentElement);
+  });
+
   it('reopening Review knowledge in the same session returns to the saved scroll position', async () => {
     // jsdom has no layout: the dialog body is 1000px of content in a 400px window.
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
     await mount({ allowReview: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     const first = await screen.findByRole('dialog', { name: 'Review knowledge' });
     first.querySelector<HTMLElement>('.overflow-auto')!.scrollTop = 300;
     await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Review knowledge' }));
+    await chooseFromOptions('Review knowledge');
     const reopened = await screen.findByRole('dialog', { name: 'Review knowledge' });
     await waitFor(() => expect(reopened.querySelector<HTMLElement>('.overflow-auto')!.scrollTop).toBe(300));
   });
@@ -189,16 +213,17 @@ describe('PracticeSessionView', () => {
     expect(env.discarded).toEqual([env.session.attemptId]);
   });
 
-  it('a failed Exit shows an inline alert, keeps the attempt usable, and Exit can be retried', async () => {
+  it('a failed Exit shows an error toast, keeps the attempt usable, and Exit can be retried', async () => {
     const env = await mount({}, { failDiscard: 1 });
     env.appState.open({ view: 'practice', topicId: 'compute' });
     await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Exit and discard' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not leave the attempt. Please try again.');
+    await waitFor(() => expect(toasts.items).toEqual([expect.objectContaining({ key: 'practice.exitFailed', kind: 'error' })]));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(env.appState.route).toEqual({ view: 'practice', topicId: 'compute' });
     expect(env.discarded).toEqual([]);
     // Still usable: an answer can be chosen and saved.
-    await userEvent.click(within(screen.getByRole('group')).getAllByRole(env.session.questions[0].multi ? 'checkbox' : 'radio')[0]);
+    await userEvent.click(screen.getAllByRole(env.session.questions[0].multi ? 'checkbox' : 'radio')[0]);
     await waitFor(() => expect(env.saved).toHaveLength(1));
     // Retry works.
     await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
@@ -211,7 +236,7 @@ describe('PracticeSessionView', () => {
     const env = await mount({}, { failDiscard: 1 });
     await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Exit and discard' }));
-    await screen.findByRole('alert');
+    await waitFor(() => expect(toasts.items).toEqual([expect.objectContaining({ key: 'practice.exitFailed', kind: 'error' })]));
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(env.session.submitted).toBe(true));
@@ -295,6 +320,37 @@ describe('PracticeSessionView', () => {
     expect(status).toHaveTextContent('Question 3 of 3');
   });
 
+  it('announces consecutive clears on the same question', async () => {
+    await mount();
+    const user = userEvent.setup();
+    const radio = screen.getAllByRole('radio')[0];
+    const status = screen.getByTestId('question-announcement');
+    await user.click(radio);
+    await user.click(radio);
+    expect(status).toHaveTextContent('Selection cleared.');
+    await user.click(radio);
+    expect(radio).toBeChecked();
+
+    const announcements: (string | null)[] = [];
+    const observer = new MutationObserver(() => { announcements.push(status.textContent); });
+    observer.observe(status, { characterData: true, childList: true, subtree: true });
+    try {
+      await user.click(radio);
+      expect(announcements).toEqual(['', 'Selection cleared.']);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
+  it('opens the next question scrolled to the top of the middle band', async () => {
+    await mount();
+    const band = document.querySelector('legend')!.closest<HTMLElement>('.overflow-y-auto')!;
+    band.scrollTop = 240;
+    await userEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('LEGEND'));
+    expect(band.scrollTop).toBe(0);
+  });
+
   it('completes a whole attempt with the keyboard only', async () => {
     const env = await mount();
     const tabTo = async (match: (el: Element) => boolean) => {
@@ -337,62 +393,144 @@ describe('PracticeSessionView', () => {
     vi.spyOn(env.services.repos.attempts, 'markSubmitted').mockRejectedValue(new Error('disk full'));
     await vi.advanceTimersByTimeAsync(3_000);
     vi.useRealTimers();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Time is up, but your attempt could not be saved.');
-    expect(screen.queryByText(/Could not save the clock/)).not.toBeInTheDocument();
+    await waitFor(() => expect(toasts.items).toContainEqual(expect.objectContaining({ key: 'practice.timeoutSubmitFailed', kind: 'error' })));
+    expect(toasts.items).not.toContainEqual(expect.objectContaining({ key: 'practice.tickFailed' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
-async function mountPowers() {
+async function mountPowers(locale: 'en' | 'vi' = 'en', help = true) {
   const env = await makePracticeEnv();
   const plan = ['q1', 'q2', 'q3'].map((questionId) => ({ questionId, optionOrder: ['A', 'B', 'C', 'D'] }));
-  const session = await PracticeSession.startExam(env.services, { kind: 'checkpoint', topicId: null, groupIndex: 1, plan, limitMs: 60_000, help: true }, () => env.appState.refresh());
-  renderWithI18n(PracticeSessionView, { services: env.services, appState: env.appState, session, hideKnowledge: true });
+  const session = await PracticeSession.startExam(env.services, { kind: 'checkpoint', topicId: null, groupIndex: 1, plan, limitMs: 60_000, help }, () => env.appState.refresh());
+  renderWithI18n(PracticeSessionView, { services: env.services, appState: env.appState, session, hideKnowledge: true }, locale);
   return { ...env, session };
 }
 
+/** Names of the bottom bar's buttons in DOM order: the aria-label of an icon button, else its text. */
+const bottomBarNames = () =>
+  within(screen.getByTestId('session-bottom-bar'))
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim());
+
+describe('question screen bands', () => {
+  it('keeps the bottom bar order: options, exit, submit', async () => {
+    await mount({}, {}, 'vi');
+    expect(bottomBarNames()).toEqual(['Câu trước', 'Câu kế tiếp', 'Tùy chọn', 'Thoát', 'Nộp bài']);
+  });
+
+  it('hides the options button when the menu would be empty', async () => {
+    await mountPowers('en', false);
+    expect(bottomBarNames()).toEqual(['Previous question', 'Next question', 'Exit', 'Submit']);
+    expect(screen.getByTestId('session-top-band')).toHaveAttribute('data-mode', 'checkpoint');
+  });
+
+  it('marks a topic practice with the practice mode', async () => {
+    await mount();
+    expect(screen.getByTestId('session-top-band')).toHaveAttribute('data-mode', 'practice');
+  });
+
+  it('reveals through the options menu', async () => {
+    const user = userEvent.setup();
+    const { session } = await mountPowers('vi');
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn' }));
+    await user.click(screen.getByRole('menuitem', { name: /Hiện đáp án đúng/ }));
+    expect(await screen.findByText('Because alpha.')).toBeInTheDocument();
+    expect(session.questions[0].revealed).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn' }));
+    expect(screen.getByRole('menuitem', { name: /Hiện đáp án đúng/ })).toHaveTextContent('2/3');
+  });
+
+  it('shows no text under buttons', async () => {
+    const user = userEvent.setup();
+    await mount({ allowReview: false });
+    for (const id of ['review-reason', 'reveal-reason', 'eliminate-reason']) expect(document.getElementById(id)).toBeNull();
+    expect(screen.queryByText('Not allowed in this attempt')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    const item = screen.getByRole('menuitem', { name: 'Review knowledge' });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription('Not allowed in this attempt');
+  });
+
+  it('reports a failed help as a toast', async () => {
+    const user = userEvent.setup();
+    const { session } = await mountPowers();
+    vi.spyOn(session, 'reveal').mockRejectedValue(new Error('disk full'));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Show the correct answer/ }));
+    await waitFor(() => expect(toasts.items).toEqual([expect.objectContaining({ key: 'practice.selectFailed', kind: 'error' })]));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('jumps with the strip, announces the question and focuses its legend', async () => {
+    const user = userEvent.setup();
+    const env = await mount();
+    const surface = screen.getByTestId('question-strip-hit');
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 28));
+    await user.pointer({ target: surface, coords: { clientX: 250, clientY: 14 }, keys: '[MouseLeft]' });
+    expect(env.session.index).toBe(2);
+    expect(screen.getByTestId('question-announcement')).toHaveTextContent('Question 3 of 3');
+    const text = env.services.catalog.questions.find((q) => q.id === env.session.questions[2].questionId)!.text;
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('LEGEND'));
+    expect(document.activeElement).toHaveTextContent(text);
+  });
+});
+
 describe('session help controls', () => {
-  it('hides help buttons when help is off', async () => {
+  const menuItemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent?.trim());
+
+  it('offers no help items when help is off', async () => {
     await mount({ showAnswer: false });
-    expect(screen.queryByRole('button', { name: /Show answer|Eliminate/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+    expect(menuItemNames()).toEqual(['Review knowledge']);
   });
-  it('shows one reveal button in reveal mode', async () => {
+  it('offers one reveal item in reveal mode', async () => {
     await mount({ showAnswer: true });
-    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Eliminate/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+    expect(menuItemNames()).toEqual(['Review knowledge', 'Show answer']);
   });
-  it('shows both powers with remaining counts', async () => {
+  it('offers both powers with remaining counts', async () => {
     await mountPowers();
-    expect(screen.getByRole('button', { name: 'Show correct answer (3/3)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Eliminate 2 wrong answers (3/3)' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+    expect(menuItemNames()).toEqual(['Show the correct answer 3/3', 'Remove 2 wrong answers 3/3']);
   });
-  it('reveals the current question on click', async () => {
+  it('reveals the current question when chosen', async () => {
     const { session } = await mount({ showAnswer: true });
     session.goTo(1);
-    await userEvent.click(await screen.findByRole('button', { name: 'Show answer' }));
+    await screen.findByText('2/3');
+    await chooseFromOptions('Show answer');
     expect(session.questions[1].revealed).toBe(true);
     expect(session.questions[0].revealed).toBe(false);
   });
-  it('disables elimination with a visible reason after revealing', async () => {
+  it('disables elimination with its reason after revealing', async () => {
     await mountPowers();
-    await userEvent.click(screen.getByRole('button', { name: 'Show correct answer (3/3)' }));
-    expect(screen.getByRole('button', { name: 'Eliminate 2 wrong answers (3/3)' })).toBeDisabled();
-    expect(screen.getByText('Cannot eliminate answers after revealing the answer.')).toBeVisible();
+    await chooseFromOptions(/Show the correct answer/);
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+    const eliminate = screen.getByRole('menuitem', { name: /Remove 2 wrong answers/ });
+    expect(eliminate).toHaveAttribute('aria-disabled', 'true');
+    expect(eliminate).toHaveAccessibleDescription('Cannot eliminate answers after revealing the answer.');
   });
   it('disables powers when no uses remain', async () => {
     const { session } = await mountPowers();
     for (let i = 0; i < 3; i++) { await session.eliminate(i); await session.reveal(i); }
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Show correct answer (0/3)' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Eliminate 2 wrong answers (0/3)' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }));
+    const reveal = screen.getByRole('menuitem', { name: /Show the correct answer/ });
+    const eliminate = screen.getByRole('menuitem', { name: /Remove 2 wrong answers/ });
+    expect(reveal).toHaveAttribute('aria-disabled', 'true');
+    expect(reveal).toHaveTextContent('0/3');
+    expect(eliminate).toHaveAttribute('aria-disabled', 'true');
+    expect(eliminate).toHaveTextContent('0/3');
   });
   it('announces a help result in the status region', async () => {
     await mountPowers();
-    await userEvent.click(screen.getByRole('button', { name: 'Eliminate 2 wrong answers (3/3)' }));
+    await chooseFromOptions(/Remove 2 wrong answers/);
     expect(screen.getByTestId('question-announcement')).toHaveTextContent('Wrong answers eliminated.');
   });
-  it('places help buttons in the right-aligned bottom action row', async () => {
+  it('places the helps in the options menu of the bottom bar', async () => {
     await mountPowers();
-    const button = screen.getByRole('button', { name: 'Show correct answer (3/3)' });
-    expect(button.closest('.ml-auto')).toBeInTheDocument();
-    expect(button.closest('.border-t')).toContainElement(screen.getByRole('button', { name: 'Submit' }));
+    const bar = screen.getByTestId('session-bottom-bar');
+    await userEvent.click(within(bar).getByRole('button', { name: 'Options' }));
+    expect(within(bar).getByRole('menu', { name: 'Options' })).toContainElement(screen.getByRole('menuitem', { name: /Show the correct answer/ }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Submit' }));
   });
 });

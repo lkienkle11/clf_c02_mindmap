@@ -19,6 +19,29 @@
   --color-tier: #92400e;
   --color-tier-foreground: #ffffff;
 
+  /* Question screen top band: surface, inset surface, ink and muted ink on the header */
+  --color-header: #14263d;
+  --color-header-foreground: #f3f7fd;
+  --color-header-muted: #b6c7dd;
+  --color-header-inset: #233852;
+
+  /* Mode accents shown on the top band (practice, review, checkpoint, capstone) */
+  --color-mode-practice: #a9ceff;
+  --color-mode-review: #9be5cd;
+  --color-mode-checkpoint: #ffd291;
+  --color-mode-capstone: #dbc7ff;
+
+  /* Question screen middle band and answer strip surfaces */
+  --color-reading: #f5f8fc;
+  --color-rail: #eaf1f9;
+  --color-strip-pending: #6a7b91;
+
+  /* Selected lesson row and active menu item */
+  --color-row-selected: #eaf1ff;
+
+  /* Timer under 5 minutes: the leaf-review-ink hue */
+  --color-clock-warning: #92400e;
+
   /* Semantic tokens (light defaults; dark overrides below) */
   --color-background: #f9fafb;
   --color-foreground: #111827;
@@ -116,6 +139,29 @@
   --color-danger: #f87171;
   --color-danger-foreground: #111827;
   --color-ring: #93c5fd;
+
+  /* Question screen top band: surface, inset surface, ink and muted ink on the header */
+  --color-header: #0d1725;
+  --color-header-foreground: #f3f7fd;
+  --color-header-muted: #a9bbd3;
+  --color-header-inset: #1b293e;
+
+  /* Mode accents shown on the top band (practice, review, checkpoint, capstone) */
+  --color-mode-practice: #a9ceff;
+  --color-mode-review: #9be5cd;
+  --color-mode-checkpoint: #ffd291;
+  --color-mode-capstone: #dbc7ff;
+
+  /* Question screen middle band and answer strip surfaces */
+  --color-reading: #131d2a;
+  --color-rail: #1a2638;
+  --color-strip-pending: #8395ad;
+
+  /* Selected lesson row and active menu item */
+  --color-row-selected: #253650;
+
+  /* Timer under 5 minutes: the leaf-review-ink hue */
+  --color-clock-warning: #fde68a;
 
   --color-leaf-done: #22c55e;
   --color-leaf-done-soft: #14532d;

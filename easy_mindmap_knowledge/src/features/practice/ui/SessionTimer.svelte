@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IconTimer from '~icons/ph/timer';
+  import IconWarningCircle from '~icons/ph/warning-circle';
   import type { Services } from '@/app/composition';
   import { getI18n } from '@/i18n/i18n.svelte';
   import type { PracticeSession } from '../session.svelte';
@@ -16,6 +18,9 @@
   const i18n = getI18n();
   const remainingMs = $derived(session.remainingMs);
   const timed = $derived(remainingMs !== null);
+  /** Under five minutes the clock turns to the warning colour. */
+  const WARNING_MS = 5 * 60_000;
+  const warning = $derived(remainingMs !== null && remainingMs <= WARNING_MS);
   let announcement = $state('');
   let previousSeconds: number | null = null;
   // Non-reactive: the interval's previous-tick mark (lifted so the visibility handler can reset it) and the hidden mark.
@@ -78,9 +83,20 @@
 <svelte:document {onvisibilitychange} />
 
 {#if remainingMs !== null}
-  <p class="text-lg font-semibold tabular-nums">
+  <!-- The top band's clock pill: header inset normally, the warning pair under five minutes. -->
+  <p
+    class={[
+      'inline-flex shrink-0 items-center justify-center gap-[7px] rounded-lg px-2.5 py-[7px] text-base font-semibold tabular-nums transition-colors duration-200 motion-reduce:transition-none',
+      warning ? 'bg-leaf-review-soft' : 'bg-header-inset',
+    ]}
+  >
+    {#if warning}
+      <IconWarningCircle class="size-[18px] text-clock-warning" aria-hidden="true" />
+    {:else}
+      <IconTimer class="size-[18px] text-header-foreground" aria-hidden="true" />
+    {/if}
     <span class="sr-only">{i18n.t('practice.timerLabel')}: </span>
-    <span role="timer" aria-live="off">{formatClock(remainingMs)}</span>
+    <span role="timer" aria-live="off" class={['min-w-[5ch] text-end', warning ? 'text-clock-warning' : 'text-header-foreground']}>{formatClock(remainingMs)}</span>
   </p>
 {/if}
 <p class="sr-only" role="status" aria-live="polite" data-testid="timer-announcement">{announcement}</p>

@@ -128,6 +128,8 @@ describe('ExamScreen', () => {
     renderWithI18n(ExamScreen, { services: env.services, appState: env.appState, groupIndex: null, capstoneTopicId: topicId, initialSession: s });
     expect(screen.queryByText('Not scored')).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Questions' })).not.toHaveTextContent(/not scored/i);
+    expect(screen.getByTestId('session-top-band')).toHaveAttribute('data-mode', 'capstone');
+    expect(within(screen.getByTestId('session-bottom-bar')).queryByRole('button', { name: 'Options' })).not.toBeInTheDocument();
     await s.submit('manual');
     expect(await screen.findByText('35 of 50 correct')).toBeInTheDocument();
     expect(screen.getByText('70%')).toBeInTheDocument();

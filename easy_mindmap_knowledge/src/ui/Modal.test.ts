@@ -211,4 +211,50 @@ describe('Modal', () => {
     expect(screen.queryByRole('region')).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'First' })).toHaveFocus());
   });
+
+  it('renders headerExtra in the title row before the close button', () => {
+    const extra = createRawSnippet(() => ({ render: () => `<button type="button">Extra</button>` }));
+    mountModal({ open: true, title: 'Hi', onclose: () => {}, headerExtra: extra, children: body });
+    const extraNode = screen.getByRole('button', { name: 'Extra' });
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(extraNode.parentElement).toBe(close.parentElement);
+    expect(extraNode.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders subheader outside the scrolling body', async () => {
+    const subheader = createRawSnippet(() => ({ render: () => `<p>Pinned note</p>` }));
+    let bound: HTMLElement | undefined;
+    mountModal({
+      open: true,
+      title: 'Hi',
+      onclose: () => {},
+      subheader,
+      children: body,
+      get body() {
+        return bound;
+      },
+      set body(el: HTMLElement | undefined) {
+        bound = el;
+      },
+    });
+    await waitFor(() => expect(bound).toBeInstanceOf(HTMLElement));
+    const pinned = screen.getByText('Pinned note');
+    expect((bound as HTMLElement).contains(pinned)).toBe(false);
+    expect(pinned.compareDocumentPosition(bound as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ignores an Escape that another handler prevented', async () => {
+    const onclose = vi.fn();
+    mountModal({ open: true, title: 'Hi', onclose, children: body });
+    const first = screen.getByText('First');
+    first.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') e.preventDefault();
+    });
+    first.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onclose).not.toHaveBeenCalled();
+    screen.getByText('Last').focus();
+    await userEvent.keyboard('{Escape}');
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
 });
