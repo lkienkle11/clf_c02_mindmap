@@ -44,10 +44,19 @@
   }
 
   /** Radios do not fire `change` when already checked, so clicking the selected one clears it. */
+  async function clearRadio(input: HTMLInputElement): Promise<void> {
+    input.checked = false;
+    if (await choose([])) onannounce(i18n.t('practice.cleared'));
+  }
   async function clickRadio(key: string, e: MouseEvent & { currentTarget: HTMLInputElement }): Promise<void> {
     if (!item.selected.includes(key)) return;
-    e.currentTarget.checked = false;
-    if (await choose([])) onannounce(i18n.t('practice.cleared'));
+    await clearRadio(e.currentTarget);
+  }
+  /** Chromium fires no click for Space on a checked radio, so Space clears it here; preventDefault stops the page scrolling. */
+  async function clearOnSpace(key: string, e: KeyboardEvent & { currentTarget: HTMLInputElement }): Promise<void> {
+    if (e.key !== ' ' || !item.selected.includes(key)) return;
+    e.preventDefault();
+    await clearRadio(e.currentTarget);
   }
 
   const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border-subtle bg-surface p-3 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-muted';
@@ -82,7 +91,7 @@
         {#if item.multi}
           <input class="mt-0.5 size-5" type="checkbox" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onchange={(e) => toggle(key, e.currentTarget)} />
         {:else}
-          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onclick={(e) => clickRadio(key, e)} onchange={() => choose([key])} />
+          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onclick={(e) => clickRadio(key, e)} onkeydown={(e) => clearOnSpace(key, e)} onchange={() => choose([key])} />
         {/if}
         <span class="flex flex-col gap-1" lang="en">
           <span lang="en">{textOf(key)}</span>
