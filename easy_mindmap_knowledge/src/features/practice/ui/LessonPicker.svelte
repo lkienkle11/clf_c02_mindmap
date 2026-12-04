@@ -44,6 +44,7 @@
   const activeOptionId = $derived(open && activeOption ? optionId(activeOption.index) : undefined);
   const displayIndex = $derived(lessons[selected] ? selected : 0);
   const currentLesson = $derived(lessons[displayIndex]);
+  const currentLabel = $derived(currentLesson ? `${displayIndex + 1}. ${currentLesson.title}` : '');
 
   function scrollActiveIntoView(): void {
     if (!activeOptionId || !listEl) return;
@@ -156,6 +157,8 @@
     type="button"
     aria-expanded={open}
     aria-controls={open ? panelId : undefined}
+    aria-haspopup="listbox"
+    aria-label={currentLabel ? `${i18n.t('practice.lessonList')}, ${currentLabel}` : i18n.t('practice.lessonList')}
     onclick={() => {
       if (open) close(true);
       else void openPicker();
@@ -169,7 +172,7 @@
   >
     <IconBookOpenText class="size-4.5 shrink-0 text-primary" aria-hidden="true" />
     <span class="min-w-0 flex-1 truncate">
-      {currentLesson ? `${displayIndex + 1}. ${currentLesson.title}` : ''}
+      {currentLabel}
     </span>
     <IconCaretDown
       class={cn(

@@ -18,6 +18,16 @@ function mountPicker(current = 0, onchoose = vi.fn()) {
 }
 
 describe('LessonPicker', () => {
+  it('names the lesson list trigger with the current lesson', () => {
+    const { trigger } = mountPicker(1);
+    expect(trigger).toHaveAccessibleName(/^Bài học.*Edge Location$/);
+  });
+
+  it('announces that the trigger opens a listbox', () => {
+    const { trigger } = mountPicker();
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+  });
+
   it('opens with focus in the search field', async () => {
     const user = userEvent.setup();
     const { trigger } = mountPicker();
