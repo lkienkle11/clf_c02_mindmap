@@ -3,6 +3,7 @@ import { screen, within, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { makePracticeEnv } from '@/testing/practice-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
+import { toasts } from '@/ui/toast.svelte';
 import { DEFAULT_PRACTICE_OPTIONS, PracticeSession } from '../index';
 import type { PracticeOptions } from '../index';
 import PracticeSessionView from './PracticeSessionView.svelte';
@@ -20,6 +21,7 @@ const labelsOf = (group: HTMLElement, role: 'radio' | 'checkbox') => within(grou
 const textOf = (env: Env, id: string, key: string) => env.services.catalog.questions.find((q) => q.id === id)!.options.find((o) => o.key === key)!.text;
 
 afterEach(() => {
+  toasts.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -70,12 +72,14 @@ describe('PracticeSessionView', () => {
     expect(env.session.questions[pos].selected).toEqual(['B']);
   });
 
-  it('shows an inline alert and reverts the control when saving fails', async () => {
+  it('shows an error toast and reverts the control when saving fails', async () => {
     const env = await mount({}, { failSaveAnswer: true });
     const q = env.session.questions[0];
     const name = textOf(env, q.questionId, q.optionOrder[0]);
     await userEvent.click(screen.getByRole(q.multi ? 'checkbox' : 'radio', { name }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your answer');
+    await waitFor(() =>
+      expect(toasts.items).toEqual([expect.objectContaining({ key: 'practice.selectFailed', kind: 'error' })]),
+    );
     expect(screen.getByRole(q.multi ? 'checkbox' : 'radio', { name })).not.toBeChecked();
     expect(env.session.questions[0].selected).toEqual([]);
   });
