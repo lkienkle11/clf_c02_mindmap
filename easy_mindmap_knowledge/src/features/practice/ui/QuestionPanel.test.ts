@@ -178,6 +178,20 @@ describe('QuestionPanel selection rules', () => {
     expect(input('A')).not.toBeChecked();
   });
 
+  it('pressing Space on the checked radio clears a single-choice answer without scrolling', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false, 'vi');
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    input('A').dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+    await vi.waitFor(() => expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.'));
+  });
+
   it('switches a single-choice answer to another option', async () => {
     const user = userEvent.setup();
     const { session, pos } = await renderSessionPanel(false);
