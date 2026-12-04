@@ -18,8 +18,9 @@ const REFUSAL_REASON_KEYS: Record<Exclude<HelpRefusal, 'off'>, string> = {
   already: 'practice.help.alreadyRevealed',
 };
 
-function refusalReasonKey(refusal: HelpRefusal | null): string | null {
+function refusalReasonKey(refusal: HelpRefusal | null, alreadyKey: string): string | null {
   if (refusal === null || refusal === 'off') return null;
+  if (refusal === 'already') return alreadyKey;
   return REFUSAL_REASON_KEYS[refusal];
 }
 
@@ -52,7 +53,7 @@ export function optionsMenuItems(input: {
     items.push({
       id: 'reveal',
       labelKey: 'practice.help.reveal',
-      disabledReasonKey: refusalReasonKey(input.revealRefusal),
+      disabledReasonKey: refusalReasonKey(input.revealRefusal, 'practice.help.alreadyRevealed'),
     });
   } else if (input.helpMode === 'powers') {
     items.push(
@@ -60,13 +61,13 @@ export function optionsMenuItems(input: {
         id: 'reveal',
         labelKey: 'practice.help.revealShort',
         uses: `${input.helpLeft.reveal}/${HELP_USES}`,
-        disabledReasonKey: refusalReasonKey(input.revealRefusal),
+        disabledReasonKey: refusalReasonKey(input.revealRefusal, 'practice.help.alreadyRevealed'),
       },
       {
         id: 'eliminate',
         labelKey: 'practice.help.eliminateShort',
         uses: `${input.helpLeft.eliminate}/${HELP_USES}`,
-        disabledReasonKey: refusalReasonKey(input.eliminateRefusal),
+        disabledReasonKey: refusalReasonKey(input.eliminateRefusal, 'practice.help.alreadyEliminated'),
       },
     );
   }

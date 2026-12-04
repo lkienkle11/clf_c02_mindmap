@@ -114,4 +114,21 @@ describe('optionsMenuItems', () => {
   ])('$name', ({ input, want }) => {
     expect(optionsMenuItems({ ...baseInput, ...input })).toEqual(want);
   });
+
+  it('gives an already-eliminated refusal its own reason, and keeps the reveal reason for reveal', () => {
+    const items = optionsMenuItems({
+      ...baseInput,
+      hideKnowledge: true,
+      allowReview: false,
+      knowledgeTopicId: null,
+      helpMode: 'powers',
+      revealRefusal: 'already',
+      eliminateRefusal: 'already',
+      helpLeft: { reveal: 2, eliminate: 2 },
+    });
+    expect(items.find((item) => item.id === 'eliminate')?.disabledReasonKey).toBe(
+      'practice.help.alreadyEliminated',
+    );
+    expect(items.find((item) => item.id === 'reveal')?.disabledReasonKey).toBe('practice.help.alreadyRevealed');
+  });
 });
