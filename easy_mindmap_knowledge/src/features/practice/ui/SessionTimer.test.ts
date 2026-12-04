@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/svelte';
 import { makePracticeEnv } from '@/testing/practice-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
 import { DEFAULT_PRACTICE_OPTIONS, PracticeSession } from '../index';
@@ -88,5 +89,19 @@ describe('SessionTimer visibility tracking', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(tick).not.toHaveBeenCalled();
     expect(settle).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionTimer warning colour', () => {
+  it('shows the timer in the warning colour under five minutes', async () => {
+    useClock();
+    await mount({ limitMs: 299_000 });
+    expect(screen.getByRole('timer')).toHaveClass('text-clock-warning');
+  });
+
+  it('keeps the normal colour above five minutes', async () => {
+    useClock();
+    await mount({ limitMs: 301_000 });
+    expect(screen.getByRole('timer')).not.toHaveClass('text-clock-warning');
   });
 });

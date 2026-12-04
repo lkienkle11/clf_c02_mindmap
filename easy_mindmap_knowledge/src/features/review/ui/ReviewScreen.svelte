@@ -4,6 +4,7 @@
   import { getI18n } from '@/i18n/i18n.svelte';
   import { PracticeResult, PracticeSessionView } from '@/features/practice';
   import Button from '@/ui/Button.svelte';
+  import { toasts } from '@/ui/toast.svelte';
 
   interface Props {
     services: Services;
@@ -16,7 +17,6 @@
   const run = $derived(appState.reviewRun);
   const session = $derived(run?.session);
   let busy = $state(false);
-  let alert = $state<string | null>(null);
   // One run, one memory: a topic reopened in a later batch of this run starts where the learner left it.
   const scrollMemory = new Map<string, number>();
 
@@ -35,11 +35,10 @@
   async function next(): Promise<void> {
     if (!run || busy) return;
     busy = true;
-    alert = null;
     try {
       await run.nextBatch();
     } catch {
-      alert = i18n.t('review.nextFailed');
+      toasts.show('review.nextFailed', 'error');
     } finally {
       busy = false;
     }
@@ -48,14 +47,13 @@
   async function stop(): Promise<void> {
     if (!run || busy) return;
     busy = true;
-    alert = null;
     try {
       await run.stop();
       // Refresh first so the badge and button reflect the batches already finished.
       await appState.refresh().catch(() => {});
       appState.open({ view: 'tree' });
     } catch {
-      alert = i18n.t('review.stopFailed');
+      toasts.show('review.stopFailed', 'error');
     } finally {
       busy = false;
     }
@@ -63,14 +61,13 @@
 </script>
 
 {#if run && session}
-  <div class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-6 pt-6 text-sm text-muted-foreground">
-    <p class="tabular-nums">{i18n.t('review.batchProgress', { current: run.batchIndex + 1, total: run.batchCount })}</p>
-    {#if session.submitted}
+  {#snippet batchLine()}{i18n.t('review.batchProgress', { current: run.batchIndex + 1, total: run.batchCount })}{/snippet}
+  <!-- On the result the batch line stays above it; on the question screen it sits in the top band beside the title. -->
+  {#if session.submitted}
+    <div class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-6 pt-6 text-sm text-muted-foreground">
+      <p class="tabular-nums">{@render batchLine()}</p>
       <p class="tabular-nums">{i18n.t('review.answeredSoFar', { count: run.answeredSoFar })}</p>
-    {/if}
-  </div>
-  {#if alert}
-    <p role="alert" class="mx-auto mt-3 max-w-3xl rounded-lg border border-danger p-3 text-danger">{alert}</p>
+    </div>
   {/if}
   {#key session.attemptId}
     {#if session.submitted && session.result}
@@ -85,7 +82,7 @@
         {/snippet}
       </PracticeResult>
     {:else}
-      <PracticeSessionView {services} {appState} {session} {scrollMemory} />
+      <PracticeSessionView {services} {appState} {session} {scrollMemory} subtitle={batchLine} />
     {/if}
   {/key}
 {/if}
