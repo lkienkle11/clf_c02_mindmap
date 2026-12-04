@@ -63,7 +63,7 @@
       {@const kind = notice.kind ?? 'info'}
       {@const { Icon, tile, bar } = kinds[kind]}
       <div
-        role="status"
+        role={kind === 'error' ? 'alert' : 'status'}
         data-kind={kind}
         class="relative flex items-start gap-3 rounded-xl border border-border-subtle bg-surface p-3.5 pr-12 shadow-lg isolate hover:z-10 focus-within:z-10"
         {@attach () => () => { pauseReasons.delete(notice.id); }}
