@@ -17,7 +17,19 @@ class ToastStore {
 
   show(key: string, kind: ToastKind = 'success', params?: Record<string, string | number>): void {
     const existing = this.items.find((toast) => toast.key === key);
-    if (existing) this.dismiss(existing.id);
+    if (existing) {
+      // Same key: keep the toast (same id, same DOM node) and update it in place.
+      this.items = this.items.map((toast) => (toast === existing ? { ...toast, kind, params } : toast));
+      const entry = this.#timers.get(existing.id);
+      if (entry?.timer !== undefined) {
+        // Not paused: restart the auto-dismiss timer. A paused (hovered/focused) toast keeps waiting.
+        clearTimeout(entry.timer);
+        entry.timer = undefined;
+        entry.remaining = TOAST_MS;
+        this.resume(existing.id);
+      }
+      return;
+    }
 
     const id = ++this.#seq;
     this.#timers.set(id, { due: 0, remaining: TOAST_MS });
