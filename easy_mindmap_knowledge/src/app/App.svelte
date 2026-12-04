@@ -61,7 +61,7 @@
     ...(resumeNotice ? [{ id: 'resume', text: resumeNotice, onclose: () => (resumeNotice = null), kind: 'info' as const }] : []),
     ...toasts.items.map((t) => ({
       id: `toast-${t.id}`,
-      text: i18n.t(t.key),
+      text: i18n.t(t.key, t.params),
       onclose: () => toasts.dismiss(t.id),
       onpause: () => toasts.pause(t.id),
       onresume: () => toasts.resume(t.id),

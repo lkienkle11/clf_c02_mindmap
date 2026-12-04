@@ -5,6 +5,7 @@ export interface Toast {
   id: number;
   key: string;
   kind: ToastKind;
+  params?: Record<string, string | number>;
 }
 
 export const TOAST_MS = 4000;
@@ -14,11 +15,14 @@ class ToastStore {
   #seq = 0;
   #timers = new Map<number, { timer?: ReturnType<typeof setTimeout>; due: number; remaining: number }>();
 
-  show(key: string, kind: ToastKind = 'success'): void {
+  show(key: string, kind: ToastKind = 'success', params?: Record<string, string | number>): void {
+    const existing = this.items.find((toast) => toast.key === key);
+    if (existing) this.dismiss(existing.id);
+
     const id = ++this.#seq;
     this.#timers.set(id, { due: 0, remaining: TOAST_MS });
     this.resume(id);
-    this.items = [...this.items, { id, key, kind }];
+    this.items = [...this.items, { id, key, kind, params }];
   }
 
   pause(id: number): void {
