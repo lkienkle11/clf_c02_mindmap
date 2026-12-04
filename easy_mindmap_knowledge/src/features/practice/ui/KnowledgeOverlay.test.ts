@@ -33,8 +33,23 @@ async function setup() {
   const services = { ...env.services, catalog: loadCatalog(makeTreeRawCatalog()) };
   const scrollMemory = new Map<string, number>();
   const onclose = vi.fn();
-  const open = async (topicId: string | null) => {
-    const view = renderWithI18n(KnowledgeOverlay, { services, topicId, open: true, timeLeft: null, onclose, scrollMemory });
+  const open = async (
+    topicId: string | null,
+    opts: { timeLeft?: string | null; warning?: boolean; locale?: 'en' | 'vi' } = {},
+  ) => {
+    const view = renderWithI18n(
+      KnowledgeOverlay,
+      {
+        services,
+        topicId,
+        open: true,
+        timeLeft: opts.timeLeft ?? null,
+        warning: opts.warning ?? false,
+        onclose,
+        scrollMemory,
+      },
+      opts.locale ?? 'en',
+    );
     // The restore after open runs in a microtask; let it finish before a test moves the scroll position.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     return view;
@@ -148,5 +163,46 @@ describe('KnowledgeOverlay keyboard access', () => {
       expect(tip).toHaveAttribute('aria-hidden', 'true');
       expect(tip).toHaveClass('group-hover:opacity-100', 'group-focus-visible:opacity-100');
     }
+  });
+});
+
+describe('KnowledgeOverlay header clock', () => {
+  it('shows the time beside the close button when timed', async () => {
+    const { open } = await setup();
+    await open('compute', { timeLeft: '44:40' });
+    const dlg = dialogOf();
+    const close = within(dlg).getByRole('button', { name: 'Close' });
+    const timer = within(dlg).getByRole('timer');
+    expect(timer).toHaveAttribute('aria-live', 'off');
+    expect(timer).toHaveTextContent('44:40');
+    expect(timer).toHaveTextContent(/Time left/);
+    expect(timer).toHaveClass('text-xl', 'font-semibold', 'tabular-nums');
+    expect(timer.querySelector('svg[viewBox="0 0 256 256"]')).not.toBeNull();
+    expect(timer.parentElement).toBe(close.parentElement);
+    expect(timer.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timer).not.toHaveClass('text-clock-warning');
+  });
+
+  it('shows no clock when untimed', async () => {
+    const { open } = await setup();
+    await open('compute', { timeLeft: null });
+    const dlg = dialogOf();
+    expect(within(dlg).queryByRole('timer')).not.toBeInTheDocument();
+    expect(within(dlg).queryByText(/Time left/)).not.toBeInTheDocument();
+  });
+
+  it('drops the clock notice panel', async () => {
+    const { open } = await setup();
+    await open('compute', { timeLeft: '44:40', locale: 'vi' });
+    const dlg = screen.getByRole('dialog', { name: 'Xem lại kiến thức' });
+    expect(within(dlg).queryByText(/Đồng hồ vẫn chạy/)).not.toBeInTheDocument();
+  });
+
+  it('uses the warning colour under five minutes', async () => {
+    const { open } = await setup();
+    await open('compute', { timeLeft: '04:59', warning: true });
+    const timer = within(dialogOf()).getByRole('timer');
+    expect(timer).toHaveTextContent('04:59');
+    expect(timer).toHaveClass('text-clock-warning');
   });
 });

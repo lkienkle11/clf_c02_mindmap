@@ -149,12 +149,24 @@ describe('PracticeSessionView', () => {
     expect(within(dlg).getByText('EC2 basics')).toBeInTheDocument();
     expect(within(dlg).getByText('servers')).toBeInTheDocument();
     expect(within(dlg).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(dlg).getByText('The clock keeps running while you review.')).toBeInTheDocument();
+    expect(within(dlg).queryByText('The clock keeps running while you review.')).not.toBeInTheDocument();
+    expect(within(dlg).queryByRole('timer')).not.toBeInTheDocument();
     expect(within(dlg).queryByRole('button', { name: /complete/i })).not.toBeInTheDocument();
     await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
     expect(env.session.knowledgeOpen).toBe(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(env.markReadCalls).toEqual([]);
+  });
+
+  it('shows the remaining time in the knowledge dialog title row for a timed run', async () => {
+    await mount({ allowReview: true, limitMs: 600_000 });
+    await chooseFromOptions('Review knowledge');
+    const dlg = await screen.findByRole('dialog', { name: 'Review knowledge' });
+    expect(within(dlg).queryByText('The clock keeps running while you review.')).not.toBeInTheDocument();
+    const timer = within(dlg).getByRole('timer');
+    const close = within(dlg).getByRole('button', { name: 'Close' });
+    expect(timer).toHaveTextContent('10:00');
+    expect(timer.parentElement).toBe(close.parentElement);
   });
 
   it('reopening Review knowledge in the same session returns to the saved scroll position', async () => {

@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import IconArrowLineDown from '~icons/ph/arrow-line-down';
   import IconArrowLineUp from '~icons/ph/arrow-line-up';
+  import IconTimer from '~icons/ph/timer';
   import type { Services } from '@/app/composition';
   import { getI18n } from '@/i18n/i18n.svelte';
   import { renderLessonBody } from '@/features/lesson';
@@ -15,8 +16,8 @@
     topicId: string | null;
     open: boolean;
     timeLeft: string | null;
-    /** False for untimed reviews, where "the clock keeps running" would be untrue. */
-    showClockNotice?: boolean;
+    /** True under five minutes remaining so the dialog clock uses the warning colour. */
+    warning?: boolean;
     /** Scroll position per topic id, owned by the caller for one run. This overlay only reads and writes it. */
     scrollMemory: Map<string, number>;
     onclose: () => void;
@@ -24,7 +25,7 @@
     onreportchange?: (open: boolean) => void;
   }
 
-  let { services, topicId, open, timeLeft, showClockNotice = true, scrollMemory, onclose, onreportchange }: Props = $props();
+  let { services, topicId, open, timeLeft, warning = false, scrollMemory, onclose, onreportchange }: Props = $props();
 
   const i18n = getI18n();
   /** The Modal's scrolling body while the dialog is mounted; undefined while it is closed. */
@@ -75,11 +76,21 @@
 </script>
 
 <Modal bind:body={scrollArea} initialFocus="body" {open} title={i18n.t('practice.reviewKnowledge')} onclose={close} closeOnBackdrop>
-  {#if showClockNotice}
-    <p class="mb-4 rounded-lg bg-muted p-3 text-sm">
-      {i18n.t('practice.reviewNotice')}{#if timeLeft} <strong class="tabular-nums">{timeLeft}</strong>{/if}
-    </p>
-  {/if}
+  {#snippet headerExtra()}
+    {#if timeLeft !== null}
+      <span
+        role="timer"
+        aria-live="off"
+        class={[
+          'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xl font-semibold tabular-nums transition-colors duration-200 motion-reduce:transition-none',
+          warning && 'text-clock-warning',
+        ]}
+      >
+        <IconTimer class="size-5 shrink-0" aria-hidden="true" />
+        <span class="sr-only">{i18n.t('practice.timerLabel')}: </span>{timeLeft}
+      </span>
+    {/if}
+  {/snippet}
   {#each lessons as lesson (lesson.id)}
     <article class="mb-6">
       <div {@attach content(lesson.id)}>

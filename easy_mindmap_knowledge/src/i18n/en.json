@@ -101,7 +101,6 @@
   "practice.submitFailed": "Could not submit. Please try again.",
   "practice.reviewKnowledge": "Review knowledge",
   "practice.reviewDisabled": "Not allowed in this attempt",
-  "practice.reviewNotice": "The clock keeps running while you review.",
   "practice.reviewEmpty": "There are no lessons for this topic.",
   "practice.scrollTop": "Scroll to top",
   "practice.scrollBottom": "Scroll to bottom",
