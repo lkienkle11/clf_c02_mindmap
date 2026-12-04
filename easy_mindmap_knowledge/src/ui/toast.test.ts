@@ -27,6 +27,59 @@ describe('toasts', () => {
     expect(toasts.items[0].kind).toBe('error');
   });
 
+  it('shows the params with the toast', () => {
+    toasts.show('practice.pickLimit', 'warning', { count: 2 });
+    expect(toasts.items[0].params).toEqual({ count: 2 });
+  });
+
+  it('replaces a toast with the same key in place and restarts its timer', () => {
+    toasts.show('a');
+    const firstId = toasts.items[0].id;
+    vi.advanceTimersByTime(1000);
+
+    toasts.show('a');
+    expect(toasts.items).toHaveLength(1);
+    expect(toasts.items[0].id).toBe(firstId);
+    expect(vi.getTimerCount()).toBe(1);
+
+    vi.advanceTimersByTime(TOAST_MS - 1);
+    expect(toasts.items.map((t) => t.id)).toEqual([firstId]);
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it('keeps one toast with the same id and updates its kind and params when the same key is shown again', () => {
+    toasts.show('practice.pickLimit', 'warning', { count: 1 });
+    toasts.show('b');
+    const [{ id }] = toasts.items;
+
+    toasts.show('practice.pickLimit', 'error', { count: 2 });
+    expect(toasts.items).toEqual([
+      { id, key: 'practice.pickLimit', kind: 'error', params: { count: 2 } },
+      expect.objectContaining({ key: 'b' }),
+    ]);
+  });
+
+  it('does not auto-dismiss a paused (hovered) toast that is shown again with the same key', () => {
+    toasts.show('practice.timeoutSubmitFailed', 'error');
+    const [{ id }] = toasts.items;
+    vi.advanceTimersByTime(1000);
+    toasts.pause(id);
+
+    for (let i = 0; i < 10; i += 1) {
+      toasts.show('practice.timeoutSubmitFailed', 'error');
+      vi.advanceTimersByTime(1000);
+    }
+    expect(toasts.items.map((t) => t.id)).toEqual([id]);
+    expect(vi.getTimerCount()).toBe(0);
+
+    toasts.resume(id);
+    vi.advanceTimersByTime(TOAST_MS - 1001);
+    expect(toasts.items.map((t) => t.id)).toEqual([id]);
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toEqual([]);
+  });
+
   it('dismisses one toast by id', () => {
     toasts.show('a');
     toasts.show('b');

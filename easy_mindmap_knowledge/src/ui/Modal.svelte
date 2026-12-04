@@ -8,7 +8,6 @@
   import { tick } from 'svelte';
   import IconX from '~icons/ph/x-bold';
   import { getI18n } from '@/i18n/i18n.svelte';
-  import { cn } from './cn';
   import IconTip from './IconTip.svelte';
   import { lockScroll } from './scroll-lock';
 
@@ -28,6 +27,10 @@
     children?: Snippet;
     /** Pinned below the scrolling content, so long modals keep their actions in view. */
     footer?: Snippet;
+    /** Rendered in the title row, immediately left of the close button, vertically centred with the title. */
+    headerExtra?: Snippet;
+    /** Pinned between the title row and the scrolling body; does not scroll. */
+    subheader?: Snippet;
   }
 
   let {
@@ -42,6 +45,8 @@
     attrs,
     children,
     footer,
+    headerExtra,
+    subheader,
   }: Props = $props();
 
   const i18n = getI18n();
@@ -95,6 +100,7 @@
   function onWindowKeydown(e: KeyboardEvent) {
     if (!open || openStack.at(-1) !== self) return;
     if (e.key === 'Escape') {
+      if (e.defaultPrevented) return;
       onclose();
       return;
     }
@@ -142,8 +148,9 @@
       tabindex="-1"
       class="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface p-6 text-surface-foreground shadow-xl focus:outline-none"
     >
-      <div class="relative mb-4 shrink-0">
-        <h2 id={titleId} class={cn('text-xl font-semibold', showClose && 'pr-12')}>{title}</h2>
+      <div class="mb-4 flex shrink-0 items-center gap-2">
+        <h2 id={titleId} class="min-w-0 flex-1 text-xl font-semibold">{title}</h2>
+        {@render headerExtra?.()}
         {#if showClose}
           <button
             type="button"
@@ -151,13 +158,16 @@
             aria-label={i18n.t('common.close')}
             disabled={closeDisabled}
             onclick={onclose}
-            class="group absolute -right-2 -top-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+            class="group relative -my-2 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             <IconX class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('common.close')} />
           </button>
         {/if}
       </div>
+      {#if subheader}
+        <div class="shrink-0">{@render subheader()}</div>
+      {/if}
       <!-- A scrollable reading region must be focusable so keys scroll it (WCAG 2.1.1; axe scrollable-region-focusable). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div

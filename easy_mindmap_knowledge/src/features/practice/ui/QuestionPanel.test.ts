@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import type { Locale } from '@/i18n/i18n.svelte';
+import { makePracticeEnv } from '@/testing/practice-env';
 import { renderWithI18n } from '@/testing/render-with-i18n';
 import { makeQuestion } from '@/testing/fixtures';
-import type { PracticeSession, SessionQuestion } from '../session.svelte';
+import { toasts } from '@/ui/toast.svelte';
+import { DEFAULT_PRACTICE_OPTIONS, PracticeSession } from '../index';
+import type { SessionQuestion } from '../index';
 import QuestionPanel from './QuestionPanel.svelte';
 
 const KEYS = ['A', 'B', 'C', 'D'];
@@ -16,9 +19,10 @@ function sessionItem(over: Partial<SessionQuestion>): SessionQuestion {
 
 function renderPanel(over: Partial<SessionQuestion>, question = makeQuestion({ options, correct: ['A'] }), locale: Locale = 'en') {
   const select = vi.fn().mockResolvedValue(undefined);
+  const onannounce = vi.fn();
   const session = { select, questions: [] } as unknown as PracticeSession;
-  const view = renderWithI18n(QuestionPanel, { session, item: sessionItem(over), question, onfailed: vi.fn() }, locale);
-  return { select, ...view };
+  const view = renderWithI18n(QuestionPanel, { session, item: sessionItem(over), question, onannounce }, locale);
+  return { select, onannounce, ...view };
 }
 
 const input = (key: string): HTMLInputElement => document.querySelector<HTMLInputElement>(`input[value="${key}"]`)!;
@@ -120,5 +124,165 @@ describe('QuestionPanel reveal and eliminate', () => {
     renderPanel({ revealed: true, selected: ['B'] }, question);
     expect(within(rowOf('B')).getByText('Note B')).toBeInTheDocument();
     expect(screen.queryByText('Note C')).not.toBeInTheDocument();
+  });
+});
+
+async function renderSessionPanel(multi: boolean, locale: Locale = 'en') {
+  const env = await makePracticeEnv();
+  const session = await PracticeSession.start(env.services, 'compute', DEFAULT_PRACTICE_OPTIONS, async () => {});
+  const pos = session.questions.findIndex((q) => q.multi === multi);
+  const question = env.services.catalog.questions.find((q) => q.id === session.questions[pos].questionId)!;
+  const onannounce = vi.fn();
+  const view = renderWithI18n(
+    QuestionPanel,
+    {
+      session,
+      get item() { return session.questions[pos]; },
+      question,
+      onannounce,
+    },
+    locale,
+  );
+  return { ...env, session, pos, question, onannounce, ...view };
+}
+
+describe('QuestionPanel selection rules', () => {
+  afterEach(() => {
+    toasts.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('clears a single-choice answer when the selected option is clicked again', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false, 'vi');
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+    expect(session.questions[pos].selected).toEqual(['A']);
+
+    await user.click(input('A'));
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(session.questions[pos].selected).toEqual([]);
+    expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.');
+  });
+
+  it('clicking the checked radio is not canceled, so the browser keeps it unchecked', async () => {
+    const user = userEvent.setup();
+    const { session, pos } = await renderSessionPanel(false);
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    input('A').dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+  });
+
+  it('pressing Space on the checked radio clears a single-choice answer without scrolling', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false, 'vi');
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    input('A').dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+    await vi.waitFor(() => expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.'));
+  });
+
+  it('pressing Enter on the checked radio clears a single-choice answer', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false, 'vi');
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input('A').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(session.questions[pos].selected).toEqual([]));
+    expect(input('A')).not.toBeChecked();
+    await vi.waitFor(() => expect(onannounce).toHaveBeenCalledWith('Đã bỏ chọn.'));
+  });
+
+  it('pressing Enter on an unchecked radio changes nothing', async () => {
+    const user = userEvent.setup();
+    const { session, pos, onannounce } = await renderSessionPanel(false);
+    await user.click(input('A'));
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input('B').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(session.questions[pos].selected).toEqual(['A']);
+    expect(input('A')).toBeChecked();
+    expect(input('B')).not.toBeChecked();
+    expect(onannounce).not.toHaveBeenCalled();
+  });
+
+  it('switches a single-choice answer to another option', async () => {
+    const user = userEvent.setup();
+    const { session, pos } = await renderSessionPanel(false);
+    await user.click(input('A'));
+    await user.click(input('B'));
+    expect(input('A')).not.toBeChecked();
+    expect(input('B')).toBeChecked();
+    expect(session.questions[pos].selected).toEqual(['B']);
+  });
+
+  it('refuses a pick beyond the number of correct answers', async () => {
+    const user = userEvent.setup();
+    const { session, pos } = await renderSessionPanel(true);
+    await user.click(input('A'));
+    await user.click(input('B'));
+    await user.click(input('C'));
+    expect(input('C')).not.toBeChecked();
+    expect(session.questions[pos].selected).toHaveLength(2);
+    expect(toasts.items).toEqual([
+      expect.objectContaining({ key: 'practice.pickLimit', kind: 'warning', params: { count: 2 } }),
+    ]);
+  });
+
+  it('keeps the radio checked without announcing a clear while submission is in flight', async () => {
+    const user = userEvent.setup();
+    const { services, session, pos, onannounce } = await renderSessionPanel(false);
+    const radio = input('A');
+    await user.click(radio);
+    expect(radio).toBeChecked();
+
+    let releaseSubmit!: () => void;
+    const pendingSubmit = new Promise<void>((resolve) => { releaseSubmit = resolve; });
+    const attempts = services.repos.attempts;
+    const markSubmitted = attempts.markSubmitted.bind(attempts);
+    vi.spyOn(attempts, 'markSubmitted').mockImplementationOnce(async (...args) => {
+      await pendingSubmit;
+      return markSubmitted(...args);
+    });
+    const submission = session.submit('manual');
+    try {
+      await user.click(radio);
+      expect(session.questions[pos].selected).toEqual(['A']);
+      expect(radio).toBeChecked();
+      expect(onannounce).not.toHaveBeenCalled();
+    } finally {
+      releaseSubmit();
+      await submission;
+    }
+  });
+
+  it('restores the selection and shows an error toast when clearing fails', async () => {
+    const user = userEvent.setup();
+    const { services, session, pos, onannounce } = await renderSessionPanel(false);
+    await user.click(input('A'));
+    vi.spyOn(services.repos.attempts, 'saveAnswer').mockRejectedValueOnce(new Error('disk full'));
+
+    await user.click(input('A'));
+    expect(input('A')).toBeChecked();
+    expect(session.questions[pos].selected).toEqual(['A']);
+    expect(toasts.items).toEqual([
+      expect.objectContaining({ key: 'practice.selectFailed', kind: 'error' }),
+    ]);
+    expect(onannounce).not.toHaveBeenCalled();
   });
 });

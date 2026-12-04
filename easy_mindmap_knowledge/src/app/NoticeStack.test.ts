@@ -75,13 +75,21 @@ describe('NoticeStack', () => {
       ],
     });
 
-    const cards = screen.getAllByRole('status');
+    const cards = [...screen.getAllByRole('status'), screen.getByRole('alert')];
     expect(cards.map((card) => card.dataset.kind)).toEqual(['info', 'info', 'success', 'warning', 'error']);
     for (const card of cards) {
       const icon = card.firstElementChild?.querySelector('svg[viewBox="0 0 256 256"]');
       expect(icon).toHaveAttribute('aria-hidden', 'true');
     }
     expect(screen.getByTestId('notice-countdown')).toHaveClass('bg-toast-info');
+  });
+
+  it('announces an error toast as an alert', () => {
+    renderWithI18n(NoticeStack, {
+      notices: [{ id: 'toast', text: 'Save failed', onclose: vi.fn(), durationMs: 4000, kind: 'error' }],
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Save failed');
   });
 
   it('pauses on pointer enter and focus, and resumes on leave and blur', async () => {

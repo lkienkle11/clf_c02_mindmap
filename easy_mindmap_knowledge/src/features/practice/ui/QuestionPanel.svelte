@@ -4,15 +4,16 @@
   import type { PracticeSession, SessionQuestion } from '../session.svelte';
   import { badgeKey, optionState, type OptionState } from '@/features/practice/logic/option-state';
   import { cn } from '@/ui/cn';
+  import { toasts } from '@/ui/toast.svelte';
 
   interface Props {
     session: PracticeSession;
     item: SessionQuestion;
     question: Question;
-    onfailed: () => void;
+    onannounce: (text: string) => void;
   }
 
-  let { session, item, question, onfailed }: Props = $props();
+  let { session, item, question, onannounce }: Props = $props();
 
   const i18n = getI18n();
   const textOf = (key: string): string => question.options.find((o) => o.key === key)?.text ?? key;
@@ -20,19 +21,51 @@
   const hintId = $derived(`hint-${item.position}`);
 
   /** Selection changes are saved immediately; on failure the session rolled back, so resync the DOM to it. */
-  async function choose(keys: string[]): Promise<void> {
+  async function choose(keys: string[]): Promise<boolean> {
     try {
       await session.select(item.position, keys);
+      return true;
     } catch {
       const now = session.questions[item.position]?.selected ?? [];
       for (const input of group?.querySelectorAll<HTMLInputElement>('input') ?? []) input.checked = now.includes(input.value);
-      onfailed();
+      toasts.show('practice.selectFailed', 'error');
+      return false;
     }
   }
 
-  function toggle(key: string, on: boolean): Promise<void> {
+  function toggle(key: string, input: HTMLInputElement): void {
     const rest = item.selected.filter((k) => k !== key);
-    return choose(on ? [...rest, key] : rest);
+    if (input.checked && rest.length >= question.correct.length) {
+      input.checked = false;
+      toasts.show('practice.pickLimit', 'warning', { count: question.correct.length });
+      return;
+    }
+    void choose(input.checked ? [...rest, key] : rest);
+  }
+
+  /** Radios do not fire `change` when already checked, so clicking the selected one clears it. */
+  async function clearRadio(input: HTMLInputElement): Promise<void> {
+    const { position } = item;
+    input.checked = false;
+    if (!(await choose([]))) return;
+    if (session.questions[position]?.selected.includes(input.value)) {
+      input.checked = true;
+      return;
+    }
+    onannounce(i18n.t('practice.cleared'));
+  }
+  async function clickRadio(key: string, e: MouseEvent & { currentTarget: HTMLInputElement }): Promise<void> {
+    if (!item.selected.includes(key)) return;
+    await clearRadio(e.currentTarget);
+  }
+  /**
+   * Chromium fires no click for Space on a checked radio, and Enter never toggles a radio, so both keys clear the
+   * selected option here; preventDefault stops the page scrolling (Space) or a form submit (Enter).
+   */
+  async function clearOnKey(key: string, e: KeyboardEvent & { currentTarget: HTMLInputElement }): Promise<void> {
+    if ((e.key !== ' ' && e.key !== 'Enter') || !item.selected.includes(key)) return;
+    e.preventDefault();
+    await clearRadio(e.currentTarget);
   }
 
   const row = 'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border-subtle bg-surface p-3 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-muted';
@@ -65,9 +98,9 @@
       {@const note = state === 'none' ? undefined : question.optionNotes?.[key]}
       <label class={cn(row, eliminated && 'line-through opacity-60', stateRow[state])}>
         {#if item.multi}
-          <input class="mt-0.5 size-5" type="checkbox" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onchange={(e) => toggle(key, e.currentTarget.checked)} />
+          <input class="mt-0.5 size-5" type="checkbox" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onchange={(e) => toggle(key, e.currentTarget)} />
         {:else}
-          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onchange={() => choose([key])} />
+          <input class="mt-0.5 size-5" type="radio" name={`q-${item.position}`} value={key} disabled={eliminated} checked={item.selected.includes(key)} onclick={(e) => clickRadio(key, e)} onkeydown={(e) => clearOnKey(key, e)} onchange={() => choose([key])} />
         {/if}
         <span class="flex flex-col gap-1" lang="en">
           <span lang="en">{textOf(key)}</span>
