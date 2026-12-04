@@ -68,11 +68,11 @@
     </span>
     <span class="inline-flex items-center gap-3 text-xs">
       <span class="inline-flex items-center gap-[5px]">
-        <span class="h-[7px] w-3 rounded-full bg-primary" aria-hidden="true"></span>
+        <span class="h-[7px] w-3 rounded-[3px] bg-primary" aria-hidden="true"></span>
         {i18n.t('practice.stripLegendDone')}
       </span>
       <span class="inline-flex items-center gap-[5px]">
-        <span class="h-1 w-3 rounded-full bg-strip-pending" aria-hidden="true"></span>
+        <span class="h-1 w-3 rounded-[3px] bg-strip-pending" aria-hidden="true"></span>
         {i18n.t('practice.stripLegendTodo')}
       </span>
     </span>
@@ -102,7 +102,11 @@
           >
             <span
               aria-hidden="true"
-              class="ink absolute block h-2 rounded-full"
+              class={[
+                'ink absolute end-[min(1px,15%)] bottom-2 block rounded-[3px]',
+                slot > 0 && slot % 10 === 0 ? 'start-[min(5px,65%)]' : 'start-[min(1px,15%)]',
+                current ? 'h-[14px]' : answered ? 'h-[10px]' : 'h-[6px]',
+              ]}
               style:--scale={preview === null ? 1 : magnifyScale(slot - preview)}
             ></span>
           </button>
@@ -137,15 +141,10 @@
 
 <style>
   .ink {
-    inset: auto min(1px, 15%) 8px;
     background: currentColor;
     transform-origin: center bottom;
     transform: scale(calc(1 + (var(--scale) - 1) * 0.15), var(--scale));
     transition: transform 120ms ease-out;
-  }
-
-  .slot:nth-child(10n):not(:last-child) .ink {
-    inset-inline-end: min(5px, 65%);
   }
 
   .slot:is(.current, .preview)::after {
