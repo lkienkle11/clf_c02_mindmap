@@ -138,7 +138,7 @@
   <div bind:this={panel}>
     {#if current && question}
       {#key current.position}
-        <QuestionPanel {session} item={current} {question} onfailed={() => (alert = i18n.t('practice.selectFailed'))} />
+        <QuestionPanel {session} item={current} {question} onannounce={(text) => (announcement = text)} />
       {/key}
     {/if}
   </div>
