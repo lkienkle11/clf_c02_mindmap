@@ -68,6 +68,17 @@ const DYNAMIC: Record<string, string[]> = {
   'practice.announce.': ['practice.announce.m5', 'practice.announce.m1', 'practice.announce.s10'],
 };
 
+/**
+ * Keys added ahead of their first use (exam UI compaction, round R0), so the tasks that use them can run in parallel.
+ * Temporary: the last task of that plan removes this list, and the test above then proves every one is used.
+ */
+const PENDING_R0: string[] = [
+  'practice.pickLimit', 'practice.cleared',
+  'practice.stripAnswered', 'practice.stripLegendDone', 'practice.stripLegendTodo', 'practice.stripTip', 'practice.stripDone', 'practice.stripTodo',
+  'practice.options', 'practice.help.revealShort', 'practice.help.eliminateShort', 'practice.help.alreadyRevealed',
+  'practice.lessonSearch', 'practice.lessonSearchClear', 'practice.lessonList', 'practice.lessonNone',
+];
+
 function sourceCode(): string {
   const walk = (d: string): string[] =>
     readdirSync(d).flatMap((n) => {
@@ -85,7 +96,7 @@ describe('i18n keys are all used', () => {
   const literal = (k: string) => [`'${k}'`, `"${k}"`, `\`${k}\``].some((q) => code.includes(q));
   // countText(i18n, 'x', n) reads 'x.one' for exactly one.
   const used = (k: string) =>
-    literal(k) || (k.endsWith('.one') && literal(k.slice(0, -4))) || Object.values(DYNAMIC).some((ks) => ks.includes(k));
+    literal(k) || (k.endsWith('.one') && literal(k.slice(0, -4))) || Object.values(DYNAMIC).some((ks) => ks.includes(k)) || PENDING_R0.includes(k);
 
   it('every key in en.json is referenced from src', () => {
     expect(Object.keys(en).filter((k) => !used(k))).toEqual([]);
