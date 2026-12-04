@@ -18,6 +18,38 @@ function makeQuestions(count: number): SessionQuestion[] {
 }
 
 describe('QuestionStrip', () => {
+  it.each([
+    ['Question 3, unanswered', 1, 'h-[6px]', 'text-strip-pending'],
+    ['Question 1, answered', 1, 'h-[10px]', 'text-primary'],
+    ['Question 2, unanswered (current)', 1, 'h-[14px]', 'text-foreground'],
+    ['Question 1, answered (current)', 0, 'h-[14px]', 'text-foreground'],
+  ])('renders the approved bar for %s', (name, index, height, color) => {
+    const { getByRole } = renderWithI18n(QuestionStrip, {
+      questions: makeQuestions(3),
+      index,
+      ongo: vi.fn(),
+    });
+
+    const button = getByRole('button', { name });
+    expect(button.firstElementChild).toHaveClass(height, 'rounded-[3px]', 'bottom-2');
+    expect(button).toHaveClass(color);
+  });
+
+  it('adds a wider gap after every tenth question', () => {
+    const { getAllByRole } = renderWithI18n(QuestionStrip, {
+      questions: makeQuestions(21),
+      index: 0,
+      ongo: vi.fn(),
+    });
+
+    const bars = getAllByRole('button').map((button) => button.firstElementChild);
+    expect(bars[0]).toHaveClass('start-[min(1px,15%)]', 'end-[min(1px,15%)]');
+    expect(bars[9]).toHaveClass('start-[min(1px,15%)]', 'end-[min(1px,15%)]');
+    expect(bars[10]).toHaveClass('start-[min(5px,65%)]', 'end-[min(1px,15%)]');
+    expect(bars[19]).toHaveClass('start-[min(1px,15%)]', 'end-[min(1px,15%)]');
+    expect(bars[20]).toHaveClass('start-[min(5px,65%)]', 'end-[min(1px,15%)]');
+  });
+
   it('labels every question and makes only the current step tabbable', async () => {
     const user = userEvent.setup();
     const { getByRole, getAllByRole } = renderWithI18n(QuestionStrip, {
