@@ -1166,8 +1166,9 @@ def ws_ensure(plan, topic, folder):
                     subprocess.run(["git", "-C", folder, "merge", "--abort"], capture_output=True)
                     raise Refused(f"workspaces conflict at {other}: ask the user to resolve before the final review")
     if plan.get("setup_command"):
-        # Through a shell: a plain split runs "cd x && npm ci" as the cd binary, which does nothing and exits 0.
-        out = subprocess.run(["/bin/sh", "-c", plan["setup_command"]], cwd=folder, capture_output=True, text=True)
+        # Through the platform shell (/bin/sh on macOS and Linux, cmd.exe via COMSPEC on Windows): a plain split
+        # runs "cd x && npm ci" as a cd program, which does nothing and exits 0.
+        out = subprocess.run(plan["setup_command"], shell=True, cwd=folder, capture_output=True, text=True)
         if out.returncode:
             raise Refused(f"setup command failed in {folder}: {out.stderr.strip()[-500:]}")
         print(f"setup command ran in {folder}: {(out.stdout.strip().splitlines() or ['(no output)'])[-1]}")
