@@ -14,6 +14,9 @@ function makeQuestions(count: number): SessionQuestion[] {
     unscored: false,
     revealed: false,
     eliminated: [],
+    flagged: false,
+    highlights: [],
+    strokes: [],
   }));
 }
 
