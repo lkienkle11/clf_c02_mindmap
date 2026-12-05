@@ -600,7 +600,7 @@ describe('exam review passes', () => {
     const { user, session } = await startFlaggedPass();
     expect(screen.getByText('Câu gắn cờ 1 / 5')).toBeVisible();
     expect(bottom().getByText('1 / 5')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Gắn cờ' }));
+    await user.click(screen.getByRole('button', { name: 'Đã gắn cờ' }));
     await waitFor(() => expect(session.questions[0].flagged).toBe(false));
     expect(screen.getByText('Câu gắn cờ 1 / 5')).toBeVisible();
     for (const position of [2, 3, 4, 5]) {
@@ -936,9 +936,9 @@ describe('exam tools, question list and the review button', () => {
     expect(screen.queryByTestId('question-strip-flag')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Flag' }));
     await waitFor(() => expect(session.questions[0].flagged).toBe(true));
-    expect(screen.getByRole('button', { name: 'Flag' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Flagged' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByTestId('question-strip-flag')).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Flag' }));
+    await user.click(screen.getByRole('button', { name: 'Flagged' }));
     await waitFor(() => expect(session.questions[0].flagged).toBe(false));
     expect(screen.queryByTestId('question-strip-flag')).not.toBeInTheDocument();
   });

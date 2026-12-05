@@ -88,14 +88,22 @@
   function removeHighlight(part: string, offset: number): void {
     onhighlight?.(removeRangeAt(item.highlights, part, offset));
   }
+  /** A new press starts a new gesture: a drag released over another option left no click to clear the flag. */
+  function resetSelectionClick(): void {
+    selectionClick = false;
+  }
   /** Runs in the capture phase, before HighlightText reads and clears the selection. */
   function notePointerUp(): void {
     const selection = window.getSelection();
     selectionClick = highlighting && !!selection && !selection.isCollapsed && selection.toString().length > 0;
   }
+  /**
+   * In highlight mode a click on an option's text is part of a highlight gesture (the first click of a double-click
+   * has no selection yet), so it never answers; the radio, the checkbox and the rest of the card still do.
+   */
   function guardClick(e: MouseEvent): void {
-    const onMark = highlighting && e.target instanceof Element && e.target.closest('mark') !== null;
-    if (locked || selectionClick || onMark) e.preventDefault();
+    const onText = highlighting && e.target instanceof Element && e.target.closest('[data-highlight-text]') !== null;
+    if (locked || selectionClick || onText) e.preventDefault();
     selectionClick = false;
   }
 
@@ -124,7 +132,7 @@
   {#if item.multi}
     <p id={hintId} class="font-medium text-muted-foreground">{i18n.t('practice.chooseMany', { count: question.correct.length })}</p>
   {/if}
-  <div bind:this={group} class="flex flex-col gap-2">
+  <div bind:this={group} class="flex flex-col gap-2" onpointerdowncapture={resetSelectionClick} onkeydowncapture={resetSelectionClick}>
     {#each item.optionOrder as key (key)}
       {@const state = stateOf(key)}
       {@const eliminated = item.eliminated.includes(key)}

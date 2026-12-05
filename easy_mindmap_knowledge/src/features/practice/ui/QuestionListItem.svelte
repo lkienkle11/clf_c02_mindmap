@@ -39,7 +39,7 @@
           </span>
         {/if}
       </span>
-      <span class="line-clamp-2 text-sm leading-snug">{text}</span>
+      <span lang="en" class="line-clamp-2 text-sm leading-snug">{text}</span>
     </span>
     <span class="flex shrink-0 items-center gap-2 text-muted-foreground">
       <span

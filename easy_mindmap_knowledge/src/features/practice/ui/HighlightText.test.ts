@@ -37,6 +37,15 @@ describe('HighlightText', () => {
     expect(window.getSelection()!.isCollapsed).toBe(true);
   });
 
+  it('a drag released outside the text still paints the part inside it', async () => {
+    const p = props();
+    const { container } = render(HighlightText, p);
+    const text = textNode(container, 'abcdefgh');
+    // Release past the end of the line, over the parent element rather than the text.
+    await userEvent.setup().pointer([{ keys: '[MouseLeft>]', target: text.parentElement!, node: text, offset: 2 }, { target: container, node: container, offset: container.childNodes.length }, { keys: '[/MouseLeft]', target: container }]);
+    expect(p.onadd).toHaveBeenCalledExactlyOnceWith({ part: 'stem', start: 2, end: 8 });
+  });
+
   it('clicking a mark in highlight mode removes it', async () => {
     const p = props({ ranges: [{ part: 'stem', start: 2, end: 5 }] });
     const { container } = render(HighlightText, p);

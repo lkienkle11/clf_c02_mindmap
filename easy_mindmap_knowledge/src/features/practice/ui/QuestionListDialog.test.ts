@@ -61,6 +61,11 @@ describe('QuestionListDialog', () => {
     expect(getByText('Nội dung 65')).toBeVisible();
   });
 
+  it('marks the English question text with lang=en', () => {
+    const { getByText } = renderList();
+    expect(getByText('Nội dung 1')).toHaveAttribute('lang', 'en');
+  });
+
   it('shows answered and unanswered only as icons with accessible names', () => {
     const { getAllByRole, queryAllByText } = renderList();
 

@@ -32,19 +32,32 @@
     return sum + offset;
   }
 
+  /**
+   * Listens on the window: a drag that starts in this text may end past the end of a line or over the empty part
+   * of an option card, where no handler on the text runs. The text holding the selection's start paints it (or,
+   * when the start lies outside every highlightable text, the one holding its end), clipped to this text.
+   */
   function onpointerup(): void {
     justAdded = false;
     if (!active || !root) return;
     const selection = window.getSelection();
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
     const range = selection.getRangeAt(0);
-    if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return;
-    const start = offsetOf(root, range.startContainer, range.startOffset);
-    const end = offsetOf(root, range.endContainer, range.endOffset);
+    const startsHere = root.contains(range.startContainer);
+    const startsInOther = !startsHere && ownerOf(range.startContainer) !== null;
+    if (!startsHere && (startsInOther || !root.contains(range.endContainer))) return;
+    const start = startsHere ? offsetOf(root, range.startContainer, range.startOffset) : 0;
+    const end = root.contains(range.endContainer) ? offsetOf(root, range.endContainer, range.endOffset) : text.length;
     selection.removeAllRanges();
     if (start >= end) return;
     justAdded = true;
     onadd({ part, start, end });
+  }
+
+  /** The highlightable text a DOM node sits in, if any. */
+  function ownerOf(node: Node): Element | null {
+    const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    return el?.closest('[data-highlight-text]') ?? null;
   }
 
   function removeMark(start: number): void {
@@ -58,8 +71,9 @@
 </script>
 
 <!-- Highlighting is pointer-only by design (spec builder-check answer 4). -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<span bind:this={root} {onpointerup} class={[active && 'cursor-text select-text']}>
+<svelte:window {onpointerup} />
+
+<span bind:this={root} data-highlight-text class={[active && 'cursor-text select-text']}>
   {#each segments as segment (segment.start)}
     {#if segment.marked}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->

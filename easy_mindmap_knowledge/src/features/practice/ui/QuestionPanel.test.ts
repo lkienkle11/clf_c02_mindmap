@@ -317,12 +317,42 @@ describe('QuestionPanel tool modes', () => {
     expect(input('B').checked).toBe(false);
   });
 
+  it('a highlight drag released past the end of an option text paints it without answering', async () => {
+    const { select, onhighlight } = renderTool('highlight');
+    const text = textOfOption('B');
+    const row = rowOf('B');
+    await userEvent.setup().pointer([{ keys: '[MouseLeft>]', target: text.parentElement!, node: text, offset: 4 }, { target: row, node: row, offset: row.childNodes.length }, { keys: '[/MouseLeft]', target: row }]);
+    expect(onhighlight).toHaveBeenCalledExactlyOnceWith([{ part: 'B', start: 4, end: 5 }]);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
+  it('double-clicking a word in an option in highlight mode does not answer', async () => {
+    const { select } = renderTool('highlight');
+    await userEvent.setup().dblClick(textOfOption('B').parentElement!);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
   it('clicking a highlight inside an option removes it without answering', async () => {
     const { select, onhighlight } = renderTool('highlight', { highlights: [{ part: 'B', start: 0, end: 3 }] });
     await userEvent.setup().click(rowOf('B').querySelector('mark')!);
     expect(onhighlight).toHaveBeenCalledExactlyOnceWith([]);
     expect(select).not.toHaveBeenCalled();
     expect(input('B').checked).toBe(false);
+  });
+
+  it('a drag that ends between two options does not block the next keyboard answer', async () => {
+    const { select } = renderTool('highlight');
+    const from = textOfOption('B');
+    const to = textOfOption('C');
+    const user = userEvent.setup();
+    // Press in B, release in C: the click lands on their shared parent, so neither row's click handler runs.
+    await user.pointer([{ keys: '[MouseLeft>]', target: from.parentElement!, node: from, offset: 1 }, { target: to.parentElement!, node: to, offset: 2 }, { keys: '[/MouseLeft]', target: rowOf('C') }]);
+    select.mockClear();
+    screen.getByRole('radio', { name: 'Opt D' }).focus();
+    await user.keyboard(' ');
+    expect(select).toHaveBeenCalledWith(1, ['D']);
   });
 
   it('a plain click still answers in highlight mode', async () => {

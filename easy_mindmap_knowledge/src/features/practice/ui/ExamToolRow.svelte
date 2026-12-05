@@ -45,7 +45,7 @@
       <button type="button" class={button} aria-label={i18n.t('practice.tools.draw')} aria-pressed="false" onclick={() => onmode('draw')}>
         <Pen class="size-[17px]" aria-hidden="true" /><span class="hidden sm:inline">{i18n.t('practice.tools.draw')}</span><IconTip text={i18n.t('practice.tools.draw')} />
       </button>
-      <button type="button" class={[button, flagged && 'bg-leaf-review-soft text-leaf-review-ink']} aria-label={i18n.t('practice.tools.flag')} aria-pressed={flagged} onclick={onflag}>
+      <button type="button" class={[button, flagged && 'bg-leaf-review-soft text-leaf-review-ink']} aria-label={i18n.t(flagged ? 'practice.tools.flagged' : 'practice.tools.flag')} aria-pressed={flagged} onclick={onflag}>
         <Flag class="size-[17px]" aria-hidden="true" /><span class="hidden sm:inline">{i18n.t(flagged ? 'practice.tools.flagged' : 'practice.tools.flag')}</span><IconTip text={i18n.t(flagged ? 'practice.tools.flagged' : 'practice.tools.flag')} />
       </button>
     {:else if mode === 'highlight'}

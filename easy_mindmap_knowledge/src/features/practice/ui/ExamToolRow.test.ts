@@ -32,7 +32,8 @@ describe('ExamToolRow', () => {
 
   it.each([false, true])('reflects flagged=%s', (flagged) => {
     const { getByRole } = renderWithI18n(ExamToolRow, props('answer', flagged), 'vi');
-    expect(getByRole('button', { name: 'Gắn cờ' })).toHaveAttribute('aria-pressed', String(flagged));
+    // Label in name (WCAG 2.5.3): the spoken name follows the visible text.
+    expect(getByRole('button', { name: flagged ? 'Đã gắn cờ' : 'Gắn cờ' })).toHaveAttribute('aria-pressed', String(flagged));
   });
 
   it('clears drawing strokes', async () => {
