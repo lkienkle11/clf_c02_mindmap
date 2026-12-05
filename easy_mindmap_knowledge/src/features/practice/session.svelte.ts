@@ -161,6 +161,7 @@ export class PracticeSession {
     const rows: AttemptQuestionRow[] = plan.map((p, position) => ({
       attemptId: attempt.id, position, questionId: p.questionId, optionOrder: p.optionOrder,
       selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await saveLastOptions(services.repos.settings, options);
     await services.repos.attempts.create(attempt, rows);
@@ -191,6 +192,7 @@ export class PracticeSession {
       rows.push({
         attemptId: id, position, questionId, optionOrder: q.orderDependent ? keys : shuffle(keys, rng),
         selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [],
+        flagged: false, highlights: [], strokes: [],
       });
     });
     const clock = startClock(null, 'freeze', now, 'freeze');
@@ -239,6 +241,7 @@ export class PracticeSession {
     const rows: AttemptQuestionRow[] = input.plan.map((p, position) => ({
       attemptId: id, position, questionId: p.questionId, optionOrder: [...p.optionOrder],
       selected: [], isCorrect: null, unscored: input.unscoredIds?.has(p.questionId) ?? false, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await services.repos.attempts.create(attempt, rows);
     return new PracticeSession(services, onSubmitted, attempt, rows, clock);

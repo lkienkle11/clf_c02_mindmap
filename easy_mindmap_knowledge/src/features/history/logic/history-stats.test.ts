@@ -135,7 +135,7 @@ describe('mostMissed', () => {
 });
 
 function qrow(p: Partial<AttemptQuestionRow> & { attemptId: string; questionId: string }): AttemptQuestionRow {
-  return { position: 0, optionOrder: ['A', 'B', 'C'], selected: ['A'], isCorrect: false, unscored: false, revealed: false, eliminated: [], ...p };
+  return { position: 0, optionOrder: ['A', 'B', 'C'], selected: ['A'], isCorrect: false, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [], ...p };
 }
 
 describe('missedDetails', () => {

@@ -74,6 +74,12 @@ pub fn run() {
               sql: include_str!("../migrations/0009_attempt_help.sql"),
               kind: MigrationKind::Up,
             },
+            Migration {
+              version: 10,
+              description: "attempt_annotations",
+              sql: include_str!("../migrations/0010_attempt_annotations.sql"),
+              kind: MigrationKind::Up,
+            },
           ],
         )
         .build(),
