@@ -30,8 +30,8 @@
   import { revealCheck, eliminateCheck } from '../logic/help';
   import { optionsMenuItems } from '../logic/options-menu';
   import type { MenuItemId } from '../logic/options-menu';
-  import { canOpenReview, hasExamTools, hasQuestionList, remainingCount } from '../logic/review-flow';
-  import type { ReviewPass } from '../logic/review-flow';
+  import { canOpenReview, hasExamTools, hasQuestionList, remainingCount, startPass, stepPass } from '../logic/review-flow';
+  import type { ReviewFilter, ReviewPass } from '../logic/review-flow';
   import DrawLayer from './DrawLayer.svelte';
   import ExamToolRow from './ExamToolRow.svelte';
   import type { DrawTool, ToolMode } from './ExamToolRow.svelte';
@@ -39,6 +39,8 @@
   import QuestionListDialog from './QuestionListDialog.svelte';
   import QuestionPanel from './QuestionPanel.svelte';
   import QuestionStrip from './QuestionStrip.svelte';
+  import ReviewPage from './ReviewPage.svelte';
+  import ReviewPassBar from './ReviewPassBar.svelte';
   import SessionTimer from './SessionTimer.svelte';
   import { formatClock } from './time';
 
@@ -70,12 +72,6 @@
     knowledge: IconBookOpenText,
     reveal: IconEye,
     eliminate: IconEraser,
-  };
-
-  /** Why the answer-changing helps are locked while a tool mode locks the answer. */
-  const TOOL_LOCK_REASON: Record<Exclude<ToolMode, 'answer'>, string> = {
-    highlight: 'practice.tools.hintHighlight',
-    draw: 'practice.tools.hintDraw',
   };
 
   /** The bottom bar's icon buttons (previous, next, exit): the options trigger's look. */
@@ -124,8 +120,7 @@
       eliminateRefusal,
       helpLeft: session.helpLeft,
     }).map((item) => {
-      // Highlight and draw lock the answer, so the helps that change it are locked too (the mode's hint says why).
-      const reasonKey = item.id !== 'knowledge' && toolMode !== 'answer' ? TOOL_LOCK_REASON[toolMode] : item.disabledReasonKey;
+      const reasonKey = item.id !== 'knowledge' && toolMode === 'draw' ? 'practice.tools.hintDraw' : item.disabledReasonKey;
       return {
         id: item.id,
         label: i18n.t(item.labelKey, item.labelParams),
@@ -149,22 +144,64 @@
   let drawTool = $state<DrawTool>('pen');
   let listOpen = $state(false);
   let view = $state<'exam' | 'review'>('exam');
-  // Set and read by the review page and its passes (Task 10).
+  let reviewFilter = $state<ReviewFilter>('all');
+  let reviewQuery = $state('');
   let pass = $state<ReviewPass | null>(null);
   let returnIndex = $state(0);
 
   const examTools = $derived(hasExamTools(mode));
   const questionList = $derived(hasQuestionList(mode));
   const reviewReady = $derived(canOpenReview(session.questions));
+  const reviewAvailable = $derived(pass !== null || reviewReady);
   const uid = $props.id();
   const reviewLockedId = `review-locked-${uid}`;
   const reviewLockedText = $derived(i18n.t('practice.reviewPage.locked', { total, n: remainingCount(session.questions) }));
   const textOfQuestion = (questionId: string): string => questionsById.get(questionId)?.text ?? '';
 
   function openReview(): void {
-    if (!reviewReady) return;
-    returnIndex = session.index;
+    if (!reviewAvailable) return;
+    if (!pass) returnIndex = session.index;
+    returnToReview();
+  }
+
+  function returnToReview(): void {
+    toolMode = 'answer';
+    pass = null;
     view = 'review';
+  }
+
+  function backToExam(): void {
+    view = 'exam';
+    void go(returnIndex);
+  }
+
+  function startReviewPass(filter: ReviewFilter | 'single', positions: number[]): void {
+    const next = startPass(positions, filter);
+    if (!next) return;
+    pass = next;
+    view = 'exam';
+    void go(next.positions[next.at]);
+  }
+
+  function move(delta: 1 | -1): void {
+    if (pass) {
+      const next = stepPass(pass, delta);
+      if (next === 'back-to-review') {
+        returnToReview();
+        return;
+      }
+      pass = next;
+      void go(next.positions[next.at]);
+    } else if (delta === 1 && session.index >= total - 1) {
+      if (examTools) openReview();
+    } else {
+      void go(session.index + delta);
+    }
+  }
+
+  function pickQuestion(index: number): void {
+    pass = null;
+    void go(index);
   }
 
   /** Saves one annotation of the current question; a failed save was rolled back by the session, so only report it. */
@@ -194,11 +231,14 @@
     panel?.querySelector<HTMLElement>(`[data-testid="exam-tool-row"] button[aria-label="${label}"]`)?.focus();
   }
 
-  /** Esc leaves highlight or draw mode, unless a dialog or menu is open (they handle Esc first). */
+  /** Esc leaves the review page or the active tool after dialogs and menus have handled it. */
   function onwindowkeydown(e: KeyboardEvent): void {
-    if (e.key !== 'Escape' || toolMode === 'answer' || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (listOpen || submitOpen || exitOpen || session.knowledgeOpen) return;
-    void setToolMode('answer');
+    if (view === 'review' && !busy) {
+      if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
+      backToExam();
+    } else if (toolMode !== 'answer') void setToolMode('answer');
   }
 
   /**
@@ -240,7 +280,7 @@
 
   function onmenuselect(id: string): void {
     if (id === 'knowledge') session.openKnowledge();
-    else if ((id === 'reveal' || id === 'eliminate') && toolMode === 'answer') void useHelp(id);
+    else if ((id === 'reveal' || id === 'eliminate') && toolMode !== 'draw') void useHelp(id);
   }
 
   async function submit(): Promise<void> {
@@ -333,9 +373,24 @@
   <p class="sr-only" role="status" aria-live="polite" data-testid="question-announcement">{announcement}</p>
 
   {#if view === 'review'}
-    <!-- The review page replaces the middle band and the bottom bar (Task 10 fills it). -->
-    <section data-testid="review-page" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></section>
+    <ReviewPage
+      questions={session.questions}
+      textOf={textOfQuestion}
+      filter={reviewFilter}
+      query={reviewQuery}
+      onfilterchange={(filter) => (reviewFilter = filter)}
+      onquerychange={(query) => (reviewQuery = query)}
+      onopen={(position) => startReviewPass('single', [position])}
+      onreviewall={startReviewPass}
+      onback={backToExam}
+      onexit={() => (exitOpen = true)}
+      onsubmit={() => (submitOpen = true)}
+      {busy}
+    />
   {:else}
+  {#if pass}
+    <ReviewPassBar {pass} onback={returnToReview} />
+  {/if}
   <!-- The middle band is the only part that scrolls; the bands above and below never move within an attempt. -->
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     <!-- The screenshot target is the question wrapper (`panel`): a plain block that grows with its content, so the image is not cut. -->
@@ -383,7 +438,7 @@
       <QuestionStrip
         questions={session.questions}
         index={session.index}
-        ongo={go}
+        ongo={pickQuestion}
         onopenlist={questionList ? () => (listOpen = true) : undefined}
         showFlags={examTools}
       />
@@ -391,12 +446,12 @@
     <div data-testid="session-bottom-bar" class="border-t border-border-subtle">
       <div class="mx-auto flex h-16 w-full max-w-3xl items-center justify-between gap-2 px-6">
         <div class="flex items-center gap-[5px]">
-          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.previous')} disabled={session.index === 0} onclick={() => go(session.index - 1)}>
+          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.previous')} disabled={(pass?.at ?? session.index) === 0} onclick={() => move(-1)}>
             <IconCaretLeft class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('practice.previous')} side="top" />
           </button>
-          <span class="w-[9ch] shrink-0 text-center text-[.9375rem] whitespace-nowrap tabular-nums">{i18n.t('practice.progress', { current: session.index + 1, total })}</span>
-          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.next')} disabled={session.index >= total - 1 && !(examTools && reviewReady)} onclick={() => (session.index >= total - 1 ? openReview() : go(session.index + 1))}>
+          <span class="w-[9ch] shrink-0 text-center text-[.9375rem] whitespace-nowrap tabular-nums">{pass ? `${pass.at + 1} / ${pass.positions.length}` : i18n.t('practice.progress', { current: session.index + 1, total })}</span>
+          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.next')} disabled={!pass && session.index >= total - 1 && !(examTools && reviewReady)} onclick={() => move(1)}>
             <IconCaretRight class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('practice.next')} side="top" />
           </button>
@@ -427,23 +482,23 @@
             <IconTip text={i18n.t('practice.exit')} side="top" />
           </button>
           {#if examTools}
-            <!-- Exams submit only from the review page; "Xem lại" takes the "Nộp bài" slot and opens once all are answered. -->
+            <!-- "Xem lại" opens after all questions are answered and stays available during a pass. -->
             <!-- Locked with aria-disabled (not disabled) so it stays focusable and its tooltip shows on focus. -->
             <Button
               class="group relative aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-primary"
               aria-label={i18n.t('practice.reviewPage.open')}
-              aria-describedby={reviewReady ? undefined : reviewLockedId}
-              aria-disabled={reviewReady ? undefined : 'true'}
+              aria-describedby={reviewAvailable ? undefined : reviewLockedId}
+              aria-disabled={reviewAvailable ? undefined : 'true'}
               disabled={busy}
               onclick={openReview}
             >
               <IconListChecks class="size-4" aria-hidden="true" />
               {@render actionLabel(i18n.t('practice.reviewPage.open'), i18n.t('practice.submit'))}
-              {#if !reviewReady}
+              {#if !reviewAvailable}
                 <IconTip text={reviewLockedText} side="top" />
               {/if}
             </Button>
-            {#if !reviewReady}
+            {#if !reviewAvailable}
               <span id={reviewLockedId} class="sr-only">{reviewLockedText}</span>
             {/if}
           {:else}
@@ -466,7 +521,7 @@
     textOf={textOfQuestion}
     index={session.index}
     showFlags={examTools}
-    onpick={(index) => void go(index)}
+    onpick={pickQuestion}
     onclose={() => (listOpen = false)}
   />
 {/if}

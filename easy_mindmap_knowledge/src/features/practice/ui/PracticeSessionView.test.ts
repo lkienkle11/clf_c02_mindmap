@@ -537,11 +537,13 @@ describe('session help controls', () => {
 });
 
 /** Starts a three-question checkpoint or Capstone exam (the Capstone exam needs its exam topic in the catalog). */
-async function mountExam(kind: 'checkpoint' | 'capstone' = 'checkpoint', locale: 'en' | 'vi' = 'en') {
+async function mountExam(kind: 'checkpoint' | 'capstone' = 'checkpoint', locale: 'en' | 'vi' = 'en', count = 3) {
   const rawCatalog = makePracticeRawCatalog();
   if (kind === 'capstone') rawCatalog.topics.push(makeTopic({ id: 'capstone-exam-1', order: 14, tier: 'exam' }));
+  const first = rawCatalog.questions[0];
+  for (let n = 4; n <= count; n++) rawCatalog.questions.push({ ...first, id: `q${n}` });
   const env = await makePracticeEnv({ rawCatalog });
-  const plan = ['q1', 'q2', 'q3'].map((questionId) => ({ questionId, optionOrder: ['A', 'B', 'C', 'D'] }));
+  const plan = rawCatalog.questions.map(({ id }) => ({ questionId: id, optionOrder: ['A', 'B', 'C', 'D'] }));
   const session = await PracticeSession.startExam(
     env.services,
     kind === 'checkpoint'
@@ -558,6 +560,148 @@ async function answerAll(session: PracticeSession) {
 }
 
 const listTrigger = () => within(screen.getByRole('navigation', { name: 'Questions' })).queryByRole('button', { name: /^\d+ \/ \d+ answered$/ });
+
+describe('exam review passes', () => {
+  async function openReview(flagged: number[] = []) {
+    const user = userEvent.setup();
+    const { session } = await mountExam('checkpoint', 'vi', 7);
+    await answerAll(session);
+    for (const position of flagged) await session.toggleFlag(position);
+    session.goTo(1);
+    await user.click(screen.getByRole('button', { name: 'Xem lại' }));
+    return { user, session };
+  }
+
+  async function startFlaggedPass() {
+    const review = await openReview([0, 2, 3, 4, 5]);
+    await review.user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }), 'flagged');
+    await review.user.click(screen.getByRole('button', { name: 'Xem lại tất cả 5' }));
+    return review;
+  }
+
+  const next = () => screen.getByRole('button', { name: 'Câu kế tiếp' });
+  const bottom = () => within(screen.getByTestId('session-bottom-bar'));
+  const backToReview = () => screen.getByRole('button', { name: 'Về trang xem lại' });
+
+  it('opens the existing submit dialog from review and submits manually on confirmation', async () => {
+    const { user, session } = await openReview();
+    const submit = vi.spyOn(session, 'submit');
+    expect(screen.queryByRole('navigation', { name: 'Danh sách câu hỏi' })).not.toBeInTheDocument();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nộp bài?' }));
+    expect(dialog.getByText('Bạn đã trả lời tất cả các câu.')).toBeVisible();
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole('button', { name: 'Nộp bài' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith('manual'));
+  });
+
+  it('keeps the flagged pass fixed when unflagging and returns to review after the last question', async () => {
+    const { user, session } = await startFlaggedPass();
+    expect(screen.getByText('Câu gắn cờ 1 / 5')).toBeVisible();
+    expect(bottom().getByText('1 / 5')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Gắn cờ' }));
+    await waitFor(() => expect(session.questions[0].flagged).toBe(false));
+    expect(screen.getByText('Câu gắn cờ 1 / 5')).toBeVisible();
+    for (const position of [2, 3, 4, 5]) {
+      await user.click(next());
+      expect(session.index).toBe(position);
+    }
+    expect(bottom().getByText('5 / 5')).toBeVisible();
+    await user.click(next());
+    expect(screen.getByRole('heading', { name: 'Xem lại bài làm' })).toHaveFocus();
+  });
+
+  it('ends a pass when picking a strip segment', async () => {
+    const { user, session } = await startFlaggedPass();
+    const strip = screen.getByTestId('question-strip-hit');
+    vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 70, 28));
+    await user.pointer({ target: strip, keys: '[MouseLeft]', coords: { clientX: 65 } });
+    expect(session.index).toBe(6);
+    expect(screen.queryByRole('button', { name: 'Về trang xem lại' })).not.toBeInTheDocument();
+    expect(bottom().getByText('7/7')).toBeVisible();
+  });
+
+  it('opens one question as a pass of one and returns to the original question', async () => {
+    const { user, session } = await openReview();
+    const page = within(screen.getByTestId('review-page'));
+    await user.click(page.getByRole('button', { name: /^Câu 4\b/ }));
+    expect(session.index).toBe(3);
+    expect(screen.getByText('Câu 4', { exact: true })).toBeVisible();
+    expect(bottom().getByText('1 / 1')).toBeVisible();
+    expect(bottom().getByRole('button', { name: 'Câu trước' })).toBeDisabled();
+    await user.click(backToReview());
+    await user.click(within(screen.getByTestId('review-page')).getByRole('button', { name: 'Quay về' }));
+    expect(session.index).toBe(1);
+    expect(bottom().getByText('2/7')).toBeVisible();
+  });
+
+  it.each([
+    ['searchbox', 'Tìm câu hỏi'],
+    ['combobox', 'Lọc theo trạng thái'],
+  ] as const)('keeps the review page open when Esc is pressed in the %s', async (role, name) => {
+    const { user } = await openReview();
+    const field = screen.getByRole(role, { name });
+    field.focus();
+    expect(field).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('review-page')).toBeVisible();
+  });
+
+  it('returns to the exam when Esc is pressed on the review heading', async () => {
+    const { user, session } = await openReview();
+    expect(screen.getByRole('heading', { name: 'Xem lại bài làm' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('review-page')).not.toBeInTheDocument();
+    expect(session.index).toBe(1);
+  });
+
+  it('can return to review and submit after an answer is cleared during a pass', async () => {
+    const { user, session } = await openReview();
+    await user.click(within(screen.getByTestId('review-page')).getByRole('button', { name: /^Câu 1\b/ }));
+    await session.select(0, []);
+    await user.click(next());
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }), 'unanswered');
+    expect(screen.getByRole('button', { name: /^Câu 1\b/ })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    expect(within(await screen.findByRole('dialog')).getByText('Bạn còn 1 câu chưa trả lời.')).toBeVisible();
+  });
+
+  it.each(['filtered pass', 'single-question visit'] as const)('keeps the review filter and query after a %s', async (visit) => {
+    const { user } = await openReview([0, 2]);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }), 'flagged');
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' }), '3');
+    expect(screen.getByText('Hiển thị 1 / 7 câu')).toBeVisible();
+
+    const page = within(screen.getByTestId('review-page'));
+    const start = visit === 'filtered pass'
+      ? page.getByRole('button', { name: 'Xem lại tất cả 2' })
+      : page.getByRole('button', { name: /^Câu 3\b/ });
+    await user.click(start);
+    await user.click(backToReview());
+
+    expect(screen.getByRole('combobox', { name: 'Lọc theo trạng thái' })).toHaveValue('flagged');
+    expect(screen.getByRole('searchbox', { name: 'Tìm câu hỏi' })).toHaveValue('3');
+    expect(screen.getByText('Hiển thị 1 / 7 câu')).toBeVisible();
+  });
+
+  it.each(['filtered pass', 'single-question visit'] as const)('the bottom Review button returns after clearing an answer in a %s', async (visit) => {
+    const { user, session } = await openReview([0, 2]);
+    const page = within(screen.getByTestId('review-page'));
+    await user.selectOptions(page.getByRole('combobox', { name: 'Lọc theo trạng thái' }), 'flagged');
+    const start = visit === 'filtered pass'
+      ? page.getByRole('button', { name: 'Xem lại tất cả 2' })
+      : page.getByRole('button', { name: /^Câu 1\b/ });
+    await user.click(start);
+    await session.select(0, []);
+
+    const review = bottom().getByRole('button', { name: 'Xem lại' });
+    await user.click(review);
+    const reopened = within(screen.getByTestId('review-page'));
+    await user.selectOptions(reopened.getByRole('combobox', { name: 'Lọc theo trạng thái' }), 'unanswered');
+    expect(reopened.getByRole('button', { name: /^Câu 1\b/ })).toBeVisible();
+  });
+});
 
 describe('exam tools, question list and the review button', () => {
   it.each(['checkpoint', 'capstone'] as const)('exam modes render no submit button on the exam screen (%s)', async (kind) => {
@@ -633,23 +777,35 @@ describe('exam tools, question list and the review button', () => {
     expect(slot!.textContent?.trim()).toBe(shown);
   });
 
-  it.each([
-    ['Draw', 'Answer selection locked. Drag to draw.'],
-    ['Highlight', 'Select text to highlight. Click a highlight to remove it.'],
-  ])('%s mode disables the helps that change the answer', async (tool, reason) => {
+  it('Draw mode disables the helps that change the answer', async () => {
     const user = userEvent.setup();
     const { session } = await mountPowers();
-    await user.click(screen.getByRole('button', { name: tool }));
+    await user.click(screen.getByRole('button', { name: 'Draw' }));
     await user.click(screen.getByRole('button', { name: 'Options' }));
     for (const name of [/Show the correct answer/, /Remove 2 wrong answers/]) {
       const item = screen.getByRole('menuitem', { name });
       expect(item).toHaveAttribute('aria-disabled', 'true');
-      expect(item).toHaveAccessibleDescription(reason);
+      expect(item).toHaveAccessibleDescription('Answer selection locked. Drag to draw.');
     }
     await user.click(screen.getByRole('menuitem', { name: /Remove 2 wrong answers/ }));
     await user.click(screen.getByRole('menuitem', { name: /Show the correct answer/ }));
     expect(session.questions[0].eliminated).toEqual([]);
     expect(session.questions[0].revealed).toBe(false);
+  });
+
+  it.each([
+    [/Show the correct answer/, 'reveal'],
+    [/Remove 2 wrong answers/, 'eliminate'],
+  ] as const)('Highlight mode leaves %s enabled and usable', async (name, help) => {
+    const user = userEvent.setup();
+    const { session } = await mountPowers();
+    await user.click(screen.getByRole('button', { name: 'Highlight' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
+    const item = screen.getByRole('menuitem', { name });
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(item);
+    if (help === 'reveal') await waitFor(() => expect(session.questions[0].revealed).toBe(true));
+    else await waitFor(() => expect(session.questions[0].eliminated).toHaveLength(2));
   });
 
   it('the helps are enabled again after leaving draw mode', async () => {
@@ -686,6 +842,27 @@ describe('exam tools, question list and the review button', () => {
     await waitFor(() => expect(next).toBeEnabled());
     await user.click(next);
     expect(await screen.findByTestId('review-page')).toBeInTheDocument();
+  });
+
+  it.each(['practice', 'daily review'] as const)('next on the last question stays in %s even if enabled', async (mode) => {
+    const user = userEvent.setup();
+    let session: PracticeSession;
+    if (mode === 'practice') {
+      ({ session } = await mount());
+    } else {
+      const env = await makePracticeEnv();
+      session = await PracticeSession.startReview(env.services, ['q1', 'q2'], () => env.appState.refresh());
+      renderWithI18n(PracticeSessionView, { services: env.services, appState: env.appState, session });
+    }
+    await answerAll(session);
+    const last = session.questions.length - 1;
+    session.goTo(last);
+    const next = screen.getByRole('button', { name: 'Next question' });
+    await waitFor(() => expect(next).toBeDisabled());
+    next.removeAttribute('disabled');
+    await user.click(next);
+    expect(screen.queryByTestId('review-page')).not.toBeInTheDocument();
+    expect(session.index).toBe(last);
   });
 
   it('the tool row comes before the question legend in DOM order', async () => {
