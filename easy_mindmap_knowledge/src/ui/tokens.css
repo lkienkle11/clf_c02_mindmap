@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
+  --color-highlight: #fde047;
+  --color-highlight-foreground: #1c1917;
   /* Primitive palette (from approved mockups) */
   --color-leaf-done: #16a34a;
   --color-leaf-done-soft: #dcfce7;
@@ -110,8 +112,15 @@
   }
 }
 
+@theme inline {
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+}
+
 :root {
   color-scheme: light;
+  --highlight: #fde047;
+  --highlight-foreground: #1c1917;
 }
 
 /* The page itself takes the theme's colours; without this, dark mode shows the webview's own canvas colour. */
@@ -124,6 +133,8 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --highlight: #fde047;
+  --highlight-foreground: #1c1917;
 
   --color-background: #111827;
   --color-foreground: #f3f4f6;
