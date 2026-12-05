@@ -14,7 +14,7 @@ const KEYS = ['A', 'B', 'C', 'D'];
 const options = KEYS.map((k) => ({ key: k, text: `Opt ${k}` }));
 
 function sessionItem(over: Partial<SessionQuestion>): SessionQuestion {
-  return { position: 1, questionId: 'q1', optionOrder: KEYS, multi: false, selected: [], unscored: false, revealed: false, eliminated: [], ...over };
+  return { position: 1, questionId: 'q1', optionOrder: KEYS, multi: false, selected: [], unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [], ...over };
 }
 
 function renderPanel(over: Partial<SessionQuestion>, question = makeQuestion({ options, correct: ['A'] }), locale: Locale = 'en') {
