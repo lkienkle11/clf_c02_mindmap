@@ -1,7 +1,5 @@
-/** Folds Vietnamese text to lowercase ASCII without diacritics for case- and accent-insensitive matching. */
-export function fold(text: string): string {
-  return text.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
-}
+import { fold } from '../logic/text-fold';
+export { fold } from '../logic/text-fold';
 
 /** Filters lessons by title using folded substring matching while keeping the original order. */
 export function filterLessons<T extends { title: string }>(lessons: readonly T[], query: string): T[] {

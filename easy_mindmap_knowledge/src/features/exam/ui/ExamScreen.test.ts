@@ -29,6 +29,19 @@ async function startExam() {
   return env;
 }
 
+async function openSubmitConfirmation() {
+  const user = userEvent.setup();
+  const review = await screen.findByRole('button', { name: 'Review' });
+  const questions = within(screen.getByRole('navigation', { name: 'Questions' }))
+    .getAllByRole('button', { name: /Question \d+, unanswered/ });
+  for (let index = 0; index < questions.length; index++) {
+    await user.click(screen.getAllByRole('radio')[0]);
+    if (index < questions.length - 1) await user.click(screen.getByRole('button', { name: 'Next question' }));
+  }
+  await user.click(review);
+  await user.click(within(screen.getByTestId('review-page')).getByRole('button', { name: 'Submit' }));
+}
+
 describe('ExamScreen', () => {
   it('starts into the session view with a timer and no Review knowledge button', async () => {
     await startExam();
@@ -46,7 +59,7 @@ describe('ExamScreen', () => {
 
   it('shows the exam result after submitting and Try again returns to setup', async () => {
     await startExam();
-    await userEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    await openSubmitConfirmation();
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Submit' }));
     expect(await screen.findByRole('heading', { name: 'Exam result' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -59,7 +72,7 @@ describe('ExamScreen', () => {
     renderWithI18n(ExamScreen, { services: env.services, appState: env.appState, groupIndex: 1, capstoneTopicId: null });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start exam' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    await openSubmitConfirmation();
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Submit' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     const start = await screen.findByRole('button', { name: 'Start exam' });

@@ -14,7 +14,7 @@ const KEYS = ['A', 'B', 'C', 'D'];
 const options = KEYS.map((k) => ({ key: k, text: `Opt ${k}` }));
 
 function sessionItem(over: Partial<SessionQuestion>): SessionQuestion {
-  return { position: 1, questionId: 'q1', optionOrder: KEYS, multi: false, selected: [], unscored: false, revealed: false, eliminated: [], ...over };
+  return { position: 1, questionId: 'q1', optionOrder: KEYS, multi: false, selected: [], unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [], ...over };
 }
 
 function renderPanel(over: Partial<SessionQuestion>, question = makeQuestion({ options, correct: ['A'] }), locale: Locale = 'en') {
@@ -284,5 +284,98 @@ describe('QuestionPanel selection rules', () => {
       expect.objectContaining({ key: 'practice.selectFailed', kind: 'error' }),
     ]);
     expect(onannounce).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuestionPanel tool modes', () => {
+  function renderTool(toolMode: 'answer' | 'highlight' | 'draw', over: Partial<SessionQuestion> = {}, multi = false) {
+    const select = vi.fn().mockResolvedValue(undefined);
+    const onhighlight = vi.fn();
+    const session = { select, questions: [] } as unknown as PracticeSession;
+    const question = makeQuestion({ options, correct: multi ? ['A', 'B'] : ['A'] });
+    const view = renderWithI18n(QuestionPanel, { session, item: sessionItem({ multi, ...over }), question, onannounce: vi.fn(), toolMode, onhighlight }, 'en');
+    return { select, onhighlight, ...view };
+  }
+  const textOfOption = (key: string): Text => {
+    const walker = document.createTreeWalker(rowOf(key), NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent === `Opt ${key}`) return n as Text;
+    throw new Error(`no text for ${key}`);
+  };
+
+  it('renders stored highlights of the stem and options as marks', () => {
+    renderTool('answer', { highlights: [{ part: 'B', start: 0, end: 3 }] });
+    expect(rowOf('B').querySelector('mark')).toHaveTextContent('Opt');
+    expect(rowOf('A').querySelector('mark')).toBeNull();
+  });
+
+  it('a text selection inside an option in highlight mode does not change the answer', async () => {
+    const { select, onhighlight } = renderTool('highlight');
+    const text = textOfOption('B');
+    await userEvent.setup().pointer([{ keys: '[MouseLeft>]', target: text.parentElement!, node: text, offset: 0 }, { node: text, offset: 3 }, { keys: '[/MouseLeft]' }]);
+    expect(onhighlight).toHaveBeenCalledExactlyOnceWith([{ part: 'B', start: 0, end: 3 }]);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
+  it('a highlight drag released past the end of an option text paints it without answering', async () => {
+    const { select, onhighlight } = renderTool('highlight');
+    const text = textOfOption('B');
+    const row = rowOf('B');
+    await userEvent.setup().pointer([{ keys: '[MouseLeft>]', target: text.parentElement!, node: text, offset: 4 }, { target: row, node: row, offset: row.childNodes.length }, { keys: '[/MouseLeft]', target: row }]);
+    expect(onhighlight).toHaveBeenCalledExactlyOnceWith([{ part: 'B', start: 4, end: 5 }]);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
+  it('double-clicking a word in an option in highlight mode does not answer', async () => {
+    const { select } = renderTool('highlight');
+    await userEvent.setup().dblClick(textOfOption('B').parentElement!);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
+  it('clicking a highlight inside an option removes it without answering', async () => {
+    const { select, onhighlight } = renderTool('highlight', { highlights: [{ part: 'B', start: 0, end: 3 }] });
+    await userEvent.setup().click(rowOf('B').querySelector('mark')!);
+    expect(onhighlight).toHaveBeenCalledExactlyOnceWith([]);
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+  });
+
+  it('a drag that ends between two options does not block the next keyboard answer', async () => {
+    const { select } = renderTool('highlight');
+    const from = textOfOption('B');
+    const to = textOfOption('C');
+    const user = userEvent.setup();
+    // Press in B, release in C: the click lands on their shared parent, so neither row's click handler runs.
+    await user.pointer([{ keys: '[MouseLeft>]', target: from.parentElement!, node: from, offset: 1 }, { target: to.parentElement!, node: to, offset: 2 }, { keys: '[/MouseLeft]', target: rowOf('C') }]);
+    select.mockClear();
+    screen.getByRole('radio', { name: 'Opt D' }).focus();
+    await user.keyboard(' ');
+    expect(select).toHaveBeenCalledWith(1, ['D']);
+  });
+
+  it('a plain click still answers in highlight mode', async () => {
+    const { select } = renderTool('highlight');
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Opt B' }));
+    expect(select).toHaveBeenCalledWith(1, ['B']);
+  });
+
+  it('options cannot be chosen in draw mode', async () => {
+    const { select, container } = renderTool('draw');
+    expect(container.querySelector('fieldset')).toHaveAttribute('data-locked');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: 'Opt B' }));
+    await user.click(rowOf('C'));
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
+    expect(input('C').checked).toBe(false);
+  });
+
+  it('checkboxes cannot be toggled in draw mode', async () => {
+    const { select } = renderTool('draw', {}, true);
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Opt B' }));
+    expect(select).not.toHaveBeenCalled();
+    expect(input('B').checked).toBe(false);
   });
 });

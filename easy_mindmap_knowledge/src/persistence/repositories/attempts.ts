@@ -1,5 +1,5 @@
 import type { SqlExecutor } from '../sql-executor';
-import type { AttemptQuestionRow, AttemptRow, ClockState, HelpMode, UnansweredDisplay } from '../records';
+import type { AttemptQuestionRow, AttemptRow, ClockState, HelpMode, HighlightRange, Stroke, UnansweredDisplay } from '../records';
 
 interface AttemptDb {
   id: string;
@@ -35,6 +35,9 @@ interface QuestionDb {
   unscored: number;
   revealed: number;
   eliminated: string;
+  flagged: number;
+  highlights: string;
+  strokes: string;
 }
 
 const bool = (v: number | null): boolean | null => (v === null ? null : v === 1);
@@ -58,17 +61,44 @@ const toAttempt = (r: AttemptDb): AttemptRow => ({
   helpMode: r.help_mode,
 });
 
-const toQuestion = (r: QuestionDb): AttemptQuestionRow => ({
-  attemptId: r.attempt_id,
-  position: r.position,
-  questionId: r.question_id,
-  optionOrder: JSON.parse(r.option_order) as string[],
-  selected: JSON.parse(r.selected) as string[],
-  isCorrect: bool(r.is_correct),
-  unscored: r.unscored === 1,
-  revealed: r.revealed === 1,
-  eliminated: JSON.parse(r.eliminated) as string[],
-});
+const toQuestion = (r: QuestionDb): AttemptQuestionRow => {
+  let highlights: unknown;
+  try {
+    highlights = JSON.parse(r.highlights);
+  } catch {
+    // Handle a parse error through the same fallback as a non-array value.
+  }
+  if (!Array.isArray(highlights)) {
+    console.warn(`Invalid highlights JSON for attempt "${r.attempt_id}" at position ${r.position}`);
+    highlights = [];
+  }
+
+  let strokes: unknown;
+  try {
+    strokes = JSON.parse(r.strokes);
+  } catch {
+    // Handle a parse error through the same fallback as a non-array value.
+  }
+  if (!Array.isArray(strokes)) {
+    console.warn(`Invalid strokes JSON for attempt "${r.attempt_id}" at position ${r.position}`);
+    strokes = [];
+  }
+
+  return {
+    attemptId: r.attempt_id,
+    position: r.position,
+    questionId: r.question_id,
+    optionOrder: JSON.parse(r.option_order) as string[],
+    selected: JSON.parse(r.selected) as string[],
+    isCorrect: bool(r.is_correct),
+    unscored: r.unscored === 1,
+    revealed: r.revealed === 1,
+    eliminated: JSON.parse(r.eliminated) as string[],
+    flagged: r.flagged === 1,
+    highlights: highlights as HighlightRange[],
+    strokes: strokes as Stroke[],
+  };
+};
 
 /** The attempt row is gone, so nothing can be submitted or kept; callers must not report a result. */
 export class AttemptMissingError extends Error {
@@ -133,12 +163,14 @@ export function createAttemptsRepo(db: SqlExecutor) {
     async create(a: AttemptRow, questions: AttemptQuestionRow[]): Promise<void> {
       for (const q of questions) {
         await db.execute(
-          `INSERT INTO attempt_questions (attempt_id, position, question_id, option_order, selected, is_correct, unscored, revealed, eliminated)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          `INSERT INTO attempt_questions
+             (attempt_id, position, question_id, option_order, selected, is_correct, unscored, revealed, eliminated, flagged, highlights, strokes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
           [
             a.id, q.position, q.questionId, JSON.stringify(q.optionOrder), JSON.stringify(q.selected),
             q.isCorrect === null ? null : q.isCorrect ? 1 : 0,
             q.unscored ? 1 : 0, q.revealed ? 1 : 0, JSON.stringify(q.eliminated ?? []),
+            q.flagged ? 1 : 0, JSON.stringify(q.highlights ?? []), JSON.stringify(q.strokes ?? []),
           ],
         );
       }
@@ -168,6 +200,24 @@ export function createAttemptsRepo(db: SqlExecutor) {
     async saveElimination(attemptId: string, position: number, eliminated: string[], selected: string[]): Promise<void> {
       await db.execute('UPDATE attempt_questions SET eliminated = $1, selected = $2 WHERE attempt_id = $3 AND position = $4', [
         JSON.stringify(eliminated), JSON.stringify(selected), attemptId, position,
+      ]);
+    },
+
+    async saveFlag(attemptId: string, position: number, flagged: boolean): Promise<void> {
+      await db.execute('UPDATE attempt_questions SET flagged = $1 WHERE attempt_id = $2 AND position = $3', [
+        flagged ? 1 : 0, attemptId, position,
+      ]);
+    },
+
+    async saveHighlights(attemptId: string, position: number, ranges: HighlightRange[]): Promise<void> {
+      await db.execute('UPDATE attempt_questions SET highlights = $1 WHERE attempt_id = $2 AND position = $3', [
+        JSON.stringify(ranges), attemptId, position,
+      ]);
+    },
+
+    async saveStrokes(attemptId: string, position: number, strokes: Stroke[]): Promise<void> {
+      await db.execute('UPDATE attempt_questions SET strokes = $1 WHERE attempt_id = $2 AND position = $3', [
+        JSON.stringify(strokes), attemptId, position,
       ]);
     },
 

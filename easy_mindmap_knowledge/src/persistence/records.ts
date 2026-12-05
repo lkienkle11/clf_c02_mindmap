@@ -38,6 +38,18 @@ export interface AttemptRow {
   helpMode: HelpMode;
 }
 
+export type HighlightPart = 'stem' | string /* option key */;
+
+export interface HighlightRange {
+  part: HighlightPart;
+  start: number;
+  end: number;
+}
+
+export interface Stroke {
+  points: [number, number][];
+}
+
 export interface AttemptQuestionRow {
   attemptId: string;
   position: number;
@@ -50,6 +62,9 @@ export interface AttemptQuestionRow {
   revealed: boolean;
   /** Option ids removed by the eliminate power. */
   eliminated: string[];
+  flagged: boolean;
+  highlights: HighlightRange[];
+  strokes: Stroke[];
 }
 
 export interface QuestionStat {

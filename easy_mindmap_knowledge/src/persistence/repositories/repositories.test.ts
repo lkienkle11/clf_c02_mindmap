@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNodeSqliteExecutor, translatePlaceholders } from '@/testing/node-sqlite-executor';
 import type { SqlExecutor } from '../sql-executor';
-import type { AttemptQuestionRow, AttemptRow, QuestionStat } from '../records';
+import type { AttemptQuestionRow, AttemptRow, QuestionStat, Stroke } from '../records';
 import { createLessonProgressRepo } from './lesson-progress';
 import { createAttemptsRepo } from './attempts';
 import { createQuestionStatsRepo } from './question-stats';
@@ -33,8 +33,8 @@ const attempt = (over: Partial<AttemptRow> = {}): AttemptRow => ({
   ...over,
 });
 const questions = (attemptId = 'a1'): AttemptQuestionRow[] => [
-  { attemptId, position: 0, questionId: 'q1', optionOrder: ['B', 'A', 'C'], selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [] },
-  { attemptId, position: 1, questionId: 'q2', optionOrder: ['D', 'C', 'A', 'B'], selected: ['A'], isCorrect: null, unscored: false, revealed: false, eliminated: [] },
+  { attemptId, position: 0, questionId: 'q1', optionOrder: ['B', 'A', 'C'], selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [] },
+  { attemptId, position: 1, questionId: 'q2', optionOrder: ['D', 'C', 'A', 'B'], selected: ['A'], isCorrect: null, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [] },
 ];
 
 describe('translatePlaceholders', () => {
@@ -111,6 +111,80 @@ describe('attempts', () => {
     expect(rows[1].eliminated).toEqual(['B', 'C']);
     expect(rows[1].selected).toEqual([]);
     expect(rows[0].eliminated).toEqual([]);
+  });
+
+  it('saveFlag stores and loads flagged', async () => {
+    const repo = createAttemptsRepo(db);
+    await repo.create(attempt(), questions());
+    await repo.saveFlag('a1', 1, true);
+    expect((await repo.questionsOf('a1')).map((q) => q.flagged)).toEqual([false, true]);
+    await repo.saveFlag('a1', 1, false);
+    expect((await repo.questionsOf('a1')).map((q) => q.flagged)).toEqual([false, false]);
+  });
+
+  it('saveHighlights round-trips ranges', async () => {
+    const repo = createAttemptsRepo(db);
+    await repo.create(attempt(), questions());
+    const ranges = [{ part: 'stem', start: 2, end: 8 }, { part: 'B', start: 0, end: 3 }];
+    await repo.saveHighlights('a1', 1, ranges);
+    expect((await repo.questionsOf('a1')).map((q) => q.highlights)).toEqual([[], ranges]);
+  });
+
+  it('saveStrokes round-trips strokes', async () => {
+    const repo = createAttemptsRepo(db);
+    await repo.create(attempt(), questions());
+    const strokes: Stroke[] = [{ points: [[0.1, 0.2], [0.3, 0.4]] }];
+    await repo.saveStrokes('a1', 1, strokes);
+    expect((await repo.questionsOf('a1')).map((q) => q.strokes)).toEqual([[], strokes]);
+  });
+
+  it.each([
+    ['strokes', '[{"points":[[0.1'],
+    ['strokes', 'null'],
+    ['strokes', '{}'],
+    ['strokes', '"x"'],
+    ['highlights', '[{"part":"stem","start":2'],
+    ['highlights', 'null'],
+    ['highlights', '{}'],
+    ['highlights', '"x"'],
+  ] as const)('warns and loads invalid %s JSON (%s) as an empty array while preserving other fields', async (field, invalidJson) => {
+    const repo = createAttemptsRepo(db);
+    const row: AttemptQuestionRow = {
+      ...questions()[1],
+      isCorrect: true,
+      unscored: true,
+      revealed: true,
+      eliminated: ['B'],
+      flagged: true,
+      highlights: [{ part: 'stem', start: 2, end: 8 }],
+      strokes: [{ points: [[0.1, 0.2], [0.3, 0.4]] }],
+    };
+    await repo.create(attempt(), [row]);
+    await db.execute(`UPDATE attempt_questions SET ${field} = $1 WHERE attempt_id = $2 AND position = $3`, [
+      invalidJson, row.attemptId, row.position,
+    ]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(await repo.questionsOf('a1')).toEqual([{ ...row, [field]: [] }]);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        `Invalid ${field} JSON for attempt "${row.attemptId}" at position ${row.position}`,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('new rows load with flagged false and empty arrays', async () => {
+    const repo = createAttemptsRepo(db);
+    await repo.create(attempt(), []);
+    await db.execute(
+      `INSERT INTO attempt_questions (attempt_id, position, question_id, option_order)
+       VALUES ('a1', 0, 'q1', '["A"]')`,
+    );
+    const rows = await repo.questionsOf('a1');
+    expect(rows.map(({ flagged, highlights, strokes }) => ({ flagged, highlights, strokes }))).toEqual([
+      { flagged: false, highlights: [], strokes: [] },
+    ]);
   });
 
   it('stores and reads back clock.onHidden', async () => {

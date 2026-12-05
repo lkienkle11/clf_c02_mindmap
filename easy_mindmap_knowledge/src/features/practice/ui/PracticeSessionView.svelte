@@ -24,13 +24,23 @@
   import type { MenuButtonItem } from '@/ui/MenuButton.svelte';
   import Modal from '@/ui/Modal.svelte';
   import { toasts } from '@/ui/toast.svelte';
-  import type { PracticeSession } from '../session.svelte';
+  import type { HighlightRange, Stroke } from '@/persistence/records';
+  import type { Question } from '@/content/types';
+  import type { PracticeSession, SessionQuestion } from '../session.svelte';
   import { revealCheck, eliminateCheck } from '../logic/help';
   import { optionsMenuItems } from '../logic/options-menu';
   import type { MenuItemId } from '../logic/options-menu';
+  import { canOpenReview, hasExamTools, hasQuestionList, remainingCount, startPass, stepPass } from '../logic/review-flow';
+  import type { ReviewFilter, ReviewPass } from '../logic/review-flow';
+  import DrawLayer from './DrawLayer.svelte';
+  import ExamToolRow from './ExamToolRow.svelte';
+  import type { DrawTool, ToolMode } from './ExamToolRow.svelte';
   import KnowledgeOverlay from './KnowledgeOverlay.svelte';
+  import QuestionListDialog from './QuestionListDialog.svelte';
   import QuestionPanel from './QuestionPanel.svelte';
   import QuestionStrip from './QuestionStrip.svelte';
+  import ReviewPage from './ReviewPage.svelte';
+  import ReviewPassBar from './ReviewPassBar.svelte';
   import SessionTimer from './SessionTimer.svelte';
   import { formatClock } from './time';
 
@@ -109,13 +119,16 @@
       revealRefusal,
       eliminateRefusal,
       helpLeft: session.helpLeft,
-    }).map((item) => ({
-      id: item.id,
-      label: i18n.t(item.labelKey, item.labelParams),
-      meta: item.uses,
-      icon: MENU_ICONS[item.id],
-      disabledReason: item.disabledReasonKey === null ? null : i18n.t(item.disabledReasonKey),
-    })),
+    }).map((item) => {
+      const reasonKey = item.id !== 'knowledge' && toolMode === 'draw' ? 'practice.tools.hintDraw' : item.disabledReasonKey;
+      return {
+        id: item.id,
+        label: i18n.t(item.labelKey, item.labelParams),
+        meta: item.uses,
+        icon: MENU_ICONS[item.id],
+        disabledReason: reasonKey === null ? null : i18n.t(reasonKey),
+      };
+    }),
   );
   const answeredFraction = $derived(total === 0 ? 0 : (total - unanswered) / total);
   const timeLeft = $derived(session.remainingMs === null ? null : formatClock(session.remainingMs));
@@ -125,6 +138,108 @@
   let busy = $state(false);
   let announcement = $state('');
   let panel = $state<HTMLElement>();
+
+  // Screen-only state of the exam tools, the question list and the review page (nothing here is saved).
+  let toolMode = $state<ToolMode>('answer');
+  let drawTool = $state<DrawTool>('pen');
+  let listOpen = $state(false);
+  let view = $state<'exam' | 'review'>('exam');
+  let reviewFilter = $state<ReviewFilter>('all');
+  let reviewQuery = $state('');
+  let pass = $state<ReviewPass | null>(null);
+  let returnIndex = $state(0);
+
+  const examTools = $derived(hasExamTools(mode));
+  const questionList = $derived(hasQuestionList(mode));
+  const reviewReady = $derived(canOpenReview(session.questions));
+  const reviewAvailable = $derived(pass !== null || reviewReady);
+  const uid = $props.id();
+  const reviewLockedId = `review-locked-${uid}`;
+  const reviewLockedText = $derived(i18n.t('practice.reviewPage.locked', { total, n: remainingCount(session.questions) }));
+  const textOfQuestion = (questionId: string): string => questionsById.get(questionId)?.text ?? '';
+
+  function openReview(): void {
+    if (!reviewAvailable) return;
+    if (!pass) returnIndex = session.index;
+    returnToReview();
+  }
+
+  function returnToReview(): void {
+    toolMode = 'answer';
+    pass = null;
+    view = 'review';
+  }
+
+  function backToExam(): void {
+    view = 'exam';
+    void go(returnIndex);
+  }
+
+  function startReviewPass(filter: ReviewFilter | 'single', positions: number[]): void {
+    const next = startPass(positions, filter);
+    if (!next) return;
+    pass = next;
+    view = 'exam';
+    void go(next.positions[next.at]);
+  }
+
+  function move(delta: 1 | -1): void {
+    if (pass) {
+      const next = stepPass(pass, delta);
+      if (next === 'back-to-review') {
+        returnToReview();
+        return;
+      }
+      pass = next;
+      void go(next.positions[next.at]);
+    } else if (delta === 1 && session.index >= total - 1) {
+      if (examTools) openReview();
+    } else {
+      void go(session.index + delta);
+    }
+  }
+
+  function pickQuestion(index: number): void {
+    pass = null;
+    void go(index);
+  }
+
+  /** Saves one annotation of the current question; a failed save was rolled back by the session, so only report it. */
+  function annotate(save: (position: number) => Promise<void>): void {
+    if (!current) return;
+    save(current.position).catch(() => toasts.show('practice.tools.saveFailed', 'error'));
+  }
+
+  /** The tool row button labels that keep keyboard focus when the row changes mode. */
+  const MODE_BUTTON: Record<Exclude<ToolMode, 'answer'>, { opener: string; active: string }> = {
+    draw: { opener: 'practice.tools.draw', active: 'practice.tools.pen' },
+    highlight: { opener: 'practice.tools.highlight', active: 'practice.tools.highlight' },
+  };
+
+  /**
+   * Switches the tool row mode. Draw always starts with the pen. The row swaps its buttons, so focus moves to the
+   * active tool on entering a mode and back to the button that opened it on leaving (Back, Esc or the toggle).
+   */
+  async function setToolMode(next: ToolMode): Promise<void> {
+    const left = toolMode;
+    if (next === 'draw') drawTool = 'pen';
+    toolMode = next;
+    const target = next !== 'answer' ? MODE_BUTTON[next].active : left !== 'answer' ? MODE_BUTTON[left].opener : null;
+    if (!target) return;
+    await tick();
+    const label = CSS.escape(i18n.t(target));
+    panel?.querySelector<HTMLElement>(`[data-testid="exam-tool-row"] button[aria-label="${label}"]`)?.focus();
+  }
+
+  /** Esc leaves the review page or the active tool after dialogs and menus have handled it. */
+  function onwindowkeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (listOpen || submitOpen || exitOpen || session.knowledgeOpen) return;
+    if (view === 'review' && !busy) {
+      if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
+      backToExam();
+    } else if (toolMode !== 'answer') void setToolMode('answer');
+  }
 
   /**
    * The view fills the window below the app header: its own height is the window's minus its top, so the top band
@@ -139,6 +254,7 @@
 
   /** Navigate, tell screen readers which question this is, open it at the top, and move focus to its legend. */
   async function go(index: number): Promise<void> {
+    toolMode = 'answer';
     session.goTo(index);
     announcement = i18n.t('practice.questionAnnounce', { current: session.index + 1, total });
     await tick();
@@ -164,7 +280,7 @@
 
   function onmenuselect(id: string): void {
     if (id === 'knowledge') session.openKnowledge();
-    else if (id === 'reveal' || id === 'eliminate') void useHelp(id);
+    else if ((id === 'reveal' || id === 'eliminate') && toolMode !== 'draw') void useHelp(id);
   }
 
   async function submit(): Promise<void> {
@@ -201,6 +317,34 @@
   }
 </script>
 
+<svelte:window onkeydown={onwindowkeydown} />
+
+{#snippet questionPanel(item: SessionQuestion, q: Question)}
+  <QuestionPanel
+    {session}
+    {item}
+    question={q}
+    toolMode={examTools ? toolMode : 'answer'}
+    onhighlight={examTools ? (ranges: HighlightRange[]) => annotate((position) => session.setHighlights(position, ranges)) : undefined}
+    onannounce={async (text) => {
+      announcement = '';
+      await tick();
+      announcement = text;
+    }}
+  />
+{/snippet}
+
+<!--
+  The bottom bar's action label ("Xem lại" or "Nộp bài"): the other label is drawn invisibly in the same grid cell, so
+  the button is as wide as the longer of the two in every language and Exit and Options never move.
+-->
+{#snippet actionLabel(shown: string, reserved: string)}
+  <span data-action-slot class="grid whitespace-nowrap">
+    <span class="[grid-area:1/1]">{shown}</span>
+    <span aria-hidden="true" data-reserve={reserved} class="invisible [grid-area:1/1] before:content-[attr(data-reserve)]"></span>
+  </span>
+{/snippet}
+
 <div {@attach fillWindowBelow} class="flex h-[calc(100dvh-var(--band-top,0px))] min-h-0 flex-col bg-reading">
   <header
     data-testid="session-top-band"
@@ -228,17 +372,57 @@
 
   <p class="sr-only" role="status" aria-live="polite" data-testid="question-announcement">{announcement}</p>
 
+  {#if view === 'review'}
+    <ReviewPage
+      questions={session.questions}
+      textOf={textOfQuestion}
+      filter={reviewFilter}
+      query={reviewQuery}
+      onfilterchange={(filter) => (reviewFilter = filter)}
+      onquerychange={(query) => (reviewQuery = query)}
+      onopen={(position) => startReviewPass('single', [position])}
+      onreviewall={startReviewPass}
+      onback={backToExam}
+      onexit={() => (exitOpen = true)}
+      onsubmit={() => (submitOpen = true)}
+      {busy}
+    />
+  {:else}
+  {#if pass}
+    <ReviewPassBar {pass} onback={returnToReview} />
+  {/if}
   <!-- The middle band is the only part that scrolls; the bands above and below never move within an attempt. -->
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     <!-- The screenshot target is the question wrapper (`panel`): a plain block that grows with its content, so the image is not cut. -->
-    <div bind:this={panel} class="mx-auto w-full max-w-3xl px-6 pt-10 pb-9">
+    <!-- Exams put the 48px sticky tool row first, so the question starts at the same y on every question and tool mode. -->
+    <div bind:this={panel} class={['mx-auto w-full max-w-3xl px-6 pb-9', examTools ? 'pt-6' : 'pt-10']}>
       {#if current && question}
+        {#if examTools}
+          <ExamToolRow
+            mode={toolMode}
+            {drawTool}
+            flagged={current.flagged}
+            onmode={(next) => void setToolMode(next)}
+            ondrawtool={(next) => (drawTool = next)}
+            onflag={() => annotate((position) => session.toggleFlag(position))}
+            onclearhighlights={() => annotate((position) => session.setHighlights(position, []))}
+            onclearstrokes={() => annotate((position) => session.setStrokes(position, []))}
+          />
+        {/if}
         {#key current.position}
-          <QuestionPanel {session} item={current} {question} onannounce={async (text) => {
-            announcement = '';
-            await tick();
-            announcement = text;
-          }} />
+          {#if examTools}
+            <div class="relative">
+              {@render questionPanel(current, question)}
+              <DrawLayer
+                strokes={current.strokes}
+                active={toolMode === 'draw'}
+                tool={drawTool}
+                onchange={(strokes: Stroke[]) => annotate((position) => session.setStrokes(position, strokes))}
+              />
+            </div>
+          {:else}
+            {@render questionPanel(current, question)}
+          {/if}
         {/key}
       {/if}
     </div>
@@ -251,17 +435,23 @@
       style:transform={`scaleX(${answeredFraction})`}
     ></span>
     <div class="px-8">
-      <QuestionStrip questions={session.questions} index={session.index} ongo={go} />
+      <QuestionStrip
+        questions={session.questions}
+        index={session.index}
+        ongo={pickQuestion}
+        onopenlist={questionList ? () => (listOpen = true) : undefined}
+        showFlags={examTools}
+      />
     </div>
     <div data-testid="session-bottom-bar" class="border-t border-border-subtle">
       <div class="mx-auto flex h-16 w-full max-w-3xl items-center justify-between gap-2 px-6">
         <div class="flex items-center gap-[5px]">
-          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.previous')} disabled={session.index === 0} onclick={() => go(session.index - 1)}>
+          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.previous')} disabled={(pass?.at ?? session.index) === 0} onclick={() => move(-1)}>
             <IconCaretLeft class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('practice.previous')} side="top" />
           </button>
-          <span class="w-[9ch] shrink-0 text-center text-[.9375rem] whitespace-nowrap tabular-nums">{i18n.t('practice.progress', { current: session.index + 1, total })}</span>
-          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.next')} disabled={session.index >= total - 1} onclick={() => go(session.index + 1)}>
+          <span class="w-[9ch] shrink-0 text-center text-[.9375rem] whitespace-nowrap tabular-nums">{pass ? `${pass.at + 1} / ${pass.positions.length}` : i18n.t('practice.progress', { current: session.index + 1, total })}</span>
+          <button type="button" class={ICON_BUTTON} aria-label={i18n.t('practice.next')} disabled={!pass && session.index >= total - 1 && !(examTools && reviewReady)} onclick={() => move(1)}>
             <IconCaretRight class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('practice.next')} side="top" />
           </button>
@@ -291,14 +481,50 @@
             <IconDoorOpen class="size-5" aria-hidden="true" />
             <IconTip text={i18n.t('practice.exit')} side="top" />
           </button>
-          <Button disabled={busy} onclick={() => (submitOpen = true)}>
-            <IconPaperPlaneTilt class="size-4" aria-hidden="true" />{i18n.t('practice.submit')}
-          </Button>
+          {#if examTools}
+            <!-- "Xem lại" opens after all questions are answered and stays available during a pass. -->
+            <!-- Locked with aria-disabled (not disabled) so it stays focusable and its tooltip shows on focus. -->
+            <Button
+              class="group relative aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-primary"
+              aria-label={i18n.t('practice.reviewPage.open')}
+              aria-describedby={reviewAvailable ? undefined : reviewLockedId}
+              aria-disabled={reviewAvailable ? undefined : 'true'}
+              disabled={busy}
+              onclick={openReview}
+            >
+              <IconListChecks class="size-4" aria-hidden="true" />
+              {@render actionLabel(i18n.t('practice.reviewPage.open'), i18n.t('practice.submit'))}
+              {#if !reviewAvailable}
+                <IconTip text={reviewLockedText} side="top" />
+              {/if}
+            </Button>
+            {#if !reviewAvailable}
+              <span id={reviewLockedId} class="sr-only">{reviewLockedText}</span>
+            {/if}
+          {:else}
+            <Button disabled={busy} onclick={() => (submitOpen = true)}>
+              <IconPaperPlaneTilt class="size-4" aria-hidden="true" />
+              {@render actionLabel(i18n.t('practice.submit'), i18n.t('practice.reviewPage.open'))}
+            </Button>
+          {/if}
         </div>
       </div>
     </div>
   </footer>
+  {/if}
 </div>
+
+{#if questionList}
+  <QuestionListDialog
+    open={listOpen}
+    questions={session.questions}
+    textOf={textOfQuestion}
+    index={session.index}
+    showFlags={examTools}
+    onpick={pickQuestion}
+    onclose={() => (listOpen = false)}
+  />
+{/if}
 
 <KnowledgeOverlay {services} topicId={knowledgeTopicId} open={session.knowledgeOpen} {timeLeft} warning={session.remainingMs !== null && session.remainingMs <= 300_000} {scrollMemory} onclose={() => session.closeKnowledge()} onreportchange={(open) => (open ? session.beginReport() : session.endReport())} />
 
