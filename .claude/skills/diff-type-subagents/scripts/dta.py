@@ -1063,12 +1063,16 @@ def last_run(topic, task):
 
 def all_runs(root):
     for led in Path(root).glob("*/*/ledger.json"):
-        for run in read_json(led, default={"runs": []}).get("runs", []):
+        data = read_json(led, default={"runs": []})
+        # Older topics saved the ledger as a bare list of runs.
+        for run in (data if isinstance(data, list) else data.get("runs", [])):
             yield led.parent, run
 
 
 def is_active(folder, run):
-    return run.get("status") in ("pending", "running") and not (folder / "done").exists()
+    # "pending" only appears in ledgers of the older format; such a run counts only if it was launched.
+    launched = run.get("status") == "running" or (run.get("status") == "pending" and run.get("launched_at"))
+    return bool(launched) and not (folder / "done").exists()
 
 
 class Lock:
