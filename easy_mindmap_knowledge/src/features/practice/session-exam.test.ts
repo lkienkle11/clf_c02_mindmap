@@ -362,3 +362,118 @@ describe('help powers (checkpoint and Capstone)', () => {
     expect(session.helpLeft).toEqual({ reveal: 2, eliminate: 2 });
   });
 });
+
+describe('flag, highlights and strokes', () => {
+  it('toggleFlag flips flagged and saves it', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    expect(s.questions[1].flagged).toBe(false);
+    await s.toggleFlag(1);
+    expect(s.questions[1].flagged).toBe(true);
+    expect((await services.repos.attempts.questionsOf(s.attemptId))[1].flagged).toBe(true);
+    await s.toggleFlag(1);
+    expect(s.questions[1].flagged).toBe(false);
+    expect((await services.repos.attempts.questionsOf(s.attemptId))[1].flagged).toBe(false);
+  });
+
+  it('toggleFlag rolls back when the save fails', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    vi.spyOn(services.repos.attempts, 'saveFlag').mockRejectedValueOnce(new Error('disk'));
+    await expect(s.toggleFlag(0)).rejects.toThrow('disk');
+    expect(s.questions[0].flagged).toBe(false);
+    expect((await services.repos.attempts.questionsOf(s.attemptId))[0].flagged).toBe(false);
+  });
+
+  it('a failed toggleFlag rolls back only the flag when a select replaced the question meanwhile', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    let rejectFlag!: (e: Error) => void;
+    vi.spyOn(services.repos.attempts, 'saveFlag').mockImplementationOnce(
+      () => new Promise<void>((_, reject) => { rejectFlag = reject; }),
+    );
+    const flagging = s.toggleFlag(0);
+    expect(s.questions[0].flagged).toBe(true);
+    await s.select(0, ['A']);
+    rejectFlag(new Error('disk'));
+    await expect(flagging).rejects.toThrow('disk');
+    expect(s.questions[0].flagged).toBe(false);
+    expect(s.questions[0].selected).toEqual(['A']);
+  });
+
+  it('a failed setHighlights rolls back only the highlights when a select replaced the question meanwhile', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    let rejectHl!: (e: Error) => void;
+    vi.spyOn(services.repos.attempts, 'saveHighlights').mockImplementationOnce(
+      () => new Promise<void>((_, reject) => { rejectHl = reject; }),
+    );
+    const highlighting = s.setHighlights(0, [{ part: 'stem', start: 0, end: 3 }]);
+    expect(s.questions[0].highlights).toEqual([{ part: 'stem', start: 0, end: 3 }]);
+    await s.select(0, ['A']);
+    rejectHl(new Error('disk'));
+    await expect(highlighting).rejects.toThrow('disk');
+    expect(s.questions[0].highlights).toEqual([]);
+    expect(s.questions[0].selected).toEqual(['A']);
+  });
+
+  it('a failed select rolls back only the selection when a toggleFlag replaced the question meanwhile', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    await s.select(0, ['A']);
+    let rejectAnswer!: (e: Error) => void;
+    vi.spyOn(services.repos.attempts, 'saveAnswer').mockImplementationOnce(
+      () => new Promise<void>((_, reject) => { rejectAnswer = reject; }),
+    );
+    const selecting = s.select(0, ['B']);
+    expect(s.questions[0].selected).toEqual(['B']);
+    await s.toggleFlag(0);
+    rejectAnswer(new Error('disk'));
+    await expect(selecting).rejects.toThrow('disk');
+    expect(s.questions[0].selected).toEqual(['A']);
+    expect(s.questions[0].flagged).toBe(true);
+  });
+
+  it('setHighlights saves merged ranges', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    await s.setHighlights(2, [
+      { part: 'stem', start: 5, end: 10 },
+      { part: 'stem', start: 0, end: 6 },
+      { part: 'B', start: 1, end: 3 },
+    ]);
+    const merged = [{ part: 'B', start: 1, end: 3 }, { part: 'stem', start: 0, end: 10 }];
+    expect(s.questions[2].highlights).toEqual(merged);
+    expect((await services.repos.attempts.questionsOf(s.attemptId))[2].highlights).toEqual(merged);
+  });
+
+  it('setStrokes saves strokes', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    const strokes = [{ points: [[1, 2], [3, 4]] as [number, number][] }];
+    await s.setStrokes(3, strokes);
+    expect(s.questions[3].strokes).toEqual(strokes);
+    expect((await services.repos.attempts.questionsOf(s.attemptId))[3].strokes).toEqual(strokes);
+  });
+
+  it('does nothing after submit', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    await s.submit('manual');
+    const flag = vi.spyOn(services.repos.attempts, 'saveFlag');
+    const hl = vi.spyOn(services.repos.attempts, 'saveHighlights');
+    const st = vi.spyOn(services.repos.attempts, 'saveStrokes');
+    await s.toggleFlag(0);
+    await s.setHighlights(0, [{ part: 'stem', start: 0, end: 2 }]);
+    await s.setStrokes(0, [{ points: [[0, 0]] }]);
+    expect(flag).not.toHaveBeenCalled();
+    expect(hl).not.toHaveBeenCalled();
+    expect(st).not.toHaveBeenCalled();
+    expect(s.questions[0]).toMatchObject({ flagged: false, highlights: [], strokes: [] });
+  });
+
+  it('resume restores flagged, highlights and strokes', async () => {
+    const s = await PracticeSession.startExam(services, input(), onSubmitted);
+    await s.toggleFlag(2);
+    await s.setHighlights(1, [{ part: 'stem', start: 2, end: 4 }]);
+    await s.setStrokes(0, [{ points: [[5, 6], [7, 8]] }]);
+    const found = (await services.repos.attempts.findInProgress())!;
+    const { session } = await PracticeSession.resume(services, found, onSubmitted);
+    expect(session.questions[2].flagged).toBe(true);
+    expect(session.questions[1].highlights).toEqual([{ part: 'stem', start: 2, end: 4 }]);
+    expect(session.questions[0].strokes).toEqual([{ points: [[5, 6], [7, 8]] }]);
+    expect(session.questions[0].flagged).toBe(false);
+  });
+});

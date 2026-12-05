@@ -32,8 +32,8 @@ const attempt = (id = 'a1'): AttemptRow => ({
 });
 
 const questions = (attemptId = 'a1'): AttemptQuestionRow[] => [
-  { attemptId, position: 0, questionId: 'q1', optionOrder: ['B', 'A'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [] },
-  { attemptId, position: 1, questionId: 'q2', optionOrder: ['A', 'B'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [] },
+  { attemptId, position: 0, questionId: 'q1', optionOrder: ['B', 'A'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [] },
+  { attemptId, position: 1, questionId: 'q2', optionOrder: ['A', 'B'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [] },
 ];
 
 describe('reconcileAnswers', () => {
@@ -41,6 +41,7 @@ describe('reconcileAnswers', () => {
     const rows: AttemptQuestionRow[] = Array.from({ length: 65 }, (_, position) => ({
       attemptId: 'a1', position, questionId: `q${position}`, optionOrder: ['A', 'B'],
       selected: position < 35 ? ['A'] : ['B'], isCorrect: position < 35, unscored: position >= 50, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await repo.create({ ...attempt(), topicId, status: 'submitted', submittedAt: 2000, scorePct: 70, passed: true }, rows);
     const catalog = { questions: rows.map((row) => makeQuestion({ id: row.questionId, correct: ['A'] })) };
@@ -53,6 +54,7 @@ describe('reconcileAnswers', () => {
     const rows: AttemptQuestionRow[] = Array.from({ length: 10 }, (_, position) => ({
       attemptId: 'a1', position, questionId: `q${position}`, optionOrder: ['A', 'B'],
       selected: position < 7 ? ['A'] : ['B'], isCorrect: position < 7, unscored: false, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await repo.create({ ...attempt(), topicId, status: 'submitted', submittedAt: 2000, scorePct: 70, passed: true }, rows);
     const catalog = { questions: rows.map((row) => makeQuestion({ id: row.questionId, correct: ['A'] })) };
@@ -149,6 +151,9 @@ describe('reconcileAnswers', () => {
       unscored: false,
       revealed: false,
       eliminated: [],
+      flagged: false,
+      highlights: [],
+      strokes: [],
     }));
     const risingRows = fallingRows.map((row) => ({
       ...row,
@@ -334,6 +339,9 @@ describe('reconcileAnswers', () => {
       unscored: false,
       revealed: false,
       eliminated: [],
+      flagged: false,
+      highlights: [],
+      strokes: [],
     }));
     await repo.create({ ...attempt(), status: 'submitted', submittedAt: 2000, scorePct: 80, passed: false }, rows);
     const catalog = {

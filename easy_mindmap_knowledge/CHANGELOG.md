@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+### English
+- Every practice mode has a new question list. Open it to see all questions with their number, text and status (answered, unanswered, flagged). Search by number or by words, and click a question to jump to it.
+- Checkpoint and Capstone exams have a new tool row above the question:
+  - **Highlight:** select words in the question or an answer to paint them yellow. Click a painted part to remove it, or use the eraser to clear the question's highlights. Highlighting never changes your answer.
+  - **Draw:** write notes by hand over the question and answers. Answers cannot be changed while you draw; the eraser removes whole strokes, and "Clear all" removes every stroke on the question.
+  - **Flag:** mark a question you want to come back to. Flags show on the question strip, in the question list and on the review page.
+- Highlights, drawings and flags are saved with the exam and come back when you resume it.
+- In checkpoint and Capstone exams, "Review" replaces "Submit". It unlocks once every question is answered and opens a review page where you can search and filter all, unanswered or flagged questions, then go through the filtered questions one by one. You submit from the review page. When time runs out, the exam is still submitted automatically.
+
+### Tiếng Việt
+- Mọi chế độ luyện tập có thêm danh sách câu hỏi. Mở ra để xem tất cả câu hỏi kèm số câu, nội dung và trạng thái (đã làm, chưa làm, đã gắn cờ). Tìm theo số câu hoặc theo từ, bấm vào một câu để chuyển tới câu đó.
+- Bài kiểm tra checkpoint và Capstone có thêm hàng công cụ phía trên câu hỏi:
+  - **Tô sáng:** bôi chọn chữ trong câu hỏi hoặc đáp án để tô vàng. Bấm vào đoạn đã tô để bỏ, hoặc dùng cục tẩy để xóa hết phần tô của câu. Tô sáng không bao giờ làm đổi đáp án.
+  - **Vẽ:** viết ghi chú bằng tay lên câu hỏi và đáp án. Khi đang vẽ thì không đổi được đáp án; cục tẩy xóa cả nét vẽ, "Xóa hết" xóa mọi nét của câu.
+  - **Gắn cờ:** đánh dấu câu muốn xem lại. Cờ hiện trên dải câu hỏi, trong danh sách câu hỏi và ở trang xem lại.
+- Phần tô sáng, nét vẽ và cờ được lưu cùng bài thi và còn nguyên khi bạn làm tiếp.
+- Trong bài checkpoint và Capstone, nút "Xem lại" thay cho "Nộp bài". Nút mở khi bạn đã trả lời hết mọi câu, dẫn tới trang xem lại: tìm kiếm, lọc tất cả, câu chưa làm hoặc câu gắn cờ, rồi đi qua từng câu theo bộ lọc. Bạn nộp bài từ trang xem lại. Khi hết giờ, bài vẫn được nộp tự động.
+
 ## 0.5.0
 
 ### English

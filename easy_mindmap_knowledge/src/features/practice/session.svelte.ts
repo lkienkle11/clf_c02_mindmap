@@ -1,6 +1,8 @@
 import type { Services } from '@/app/composition';
 import { AttemptMissingError } from '@/persistence';
 import type { AttemptQuestionRow, AttemptRow, ClockState, HelpMode, UnansweredDisplay } from '@/persistence';
+import type { HighlightRange, Stroke } from '@/persistence/records';
+import { mergeRanges } from './logic/highlight-ranges';
 import { advanceFreeze, isExpired, pauseForReport, remainingAt, resolveOnResume, settleHidden as settleClockHidden, startClock } from './logic/attempt-clock';
 import { eliminateCheck, pickEliminations, revealCheck, usesLeft } from './logic/help';
 import type { HelpQuestion } from './logic/help';
@@ -33,6 +35,12 @@ export interface SessionQuestion {
   revealed: boolean;
   /** Option keys removed by the eliminate power. */
   eliminated: string[];
+  /** Marked by the user for a later look (checkpoint and Capstone). */
+  flagged: boolean;
+  /** Yellow highlight ranges over the stem and options, merged. */
+  highlights: HighlightRange[];
+  /** Freehand strokes drawn over the question. */
+  strokes: Stroke[];
 }
 
 type Reason = 'manual' | 'timeout';
@@ -53,6 +61,8 @@ const view = (q: SessionQuestion): SessionQuestion =>
     optionOrder: Object.freeze([...q.optionOrder]) as string[],
     selected: Object.freeze([...q.selected]) as string[],
     eliminated: Object.freeze([...q.eliminated]) as string[],
+    highlights: Object.freeze(q.highlights.map((r) => Object.freeze({ ...r }))) as HighlightRange[],
+    strokes: Object.freeze(q.strokes.map((s) => Object.freeze({ points: Object.freeze(s.points.map((p) => Object.freeze([p[0], p[1]]))) }))) as unknown as Stroke[],
   });
 
 /**
@@ -121,6 +131,9 @@ export class PracticeSession {
         unscored: q.unscored,
         revealed: q.revealed,
         eliminated: q.eliminated,
+        flagged: q.flagged,
+        highlights: q.highlights,
+        strokes: q.strokes,
       }),
     );
   }
@@ -161,6 +174,7 @@ export class PracticeSession {
     const rows: AttemptQuestionRow[] = plan.map((p, position) => ({
       attemptId: attempt.id, position, questionId: p.questionId, optionOrder: p.optionOrder,
       selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await saveLastOptions(services.repos.settings, options);
     await services.repos.attempts.create(attempt, rows);
@@ -191,6 +205,7 @@ export class PracticeSession {
       rows.push({
         attemptId: id, position, questionId, optionOrder: q.orderDependent ? keys : shuffle(keys, rng),
         selected: [], isCorrect: null, unscored: false, revealed: false, eliminated: [],
+        flagged: false, highlights: [], strokes: [],
       });
     });
     const clock = startClock(null, 'freeze', now, 'freeze');
@@ -239,6 +254,7 @@ export class PracticeSession {
     const rows: AttemptQuestionRow[] = input.plan.map((p, position) => ({
       attemptId: id, position, questionId: p.questionId, optionOrder: [...p.optionOrder],
       selected: [], isCorrect: null, unscored: input.unscoredIds?.has(p.questionId) ?? false, revealed: false, eliminated: [],
+      flagged: false, highlights: [], strokes: [],
     }));
     await services.repos.attempts.create(attempt, rows);
     return new PracticeSession(services, onSubmitted, attempt, rows, clock);
@@ -286,8 +302,63 @@ export class PracticeSession {
     try {
       await this.services.repos.attempts.saveAnswer(this.attemptId, position, selected);
     } catch (e) {
-      // Keep memory equal to the DB: undo, unless a newer select already replaced ours.
-      if (this.#questions[position] === next) this.#questions = this.#questions.with(position, prev);
+      // Keep memory equal to the DB: restore only `selected` on the CURRENT question, unless a newer select
+      // already replaced ours; other fields (an annotation may have replaced the object) are kept.
+      const current = this.#questions[position];
+      if (current && JSON.stringify(current.selected) === JSON.stringify(next.selected)) {
+        this.#questions = this.#questions.with(position, view({ ...current, selected: prev.selected }));
+      }
+      throw e;
+    }
+  }
+
+  /** Flips the flag of one question. Optimistic, rolled back on a failed save (as `select`). */
+  async toggleFlag(position: number): Promise<void> {
+    await this.#annotate(position, (prev) => ({ flagged: !prev.flagged }), (next) =>
+      this.services.repos.attempts.saveFlag(this.attemptId, position, next.flagged));
+  }
+
+  /** Replaces the highlight ranges of one question; stores them merged. */
+  async setHighlights(position: number, ranges: HighlightRange[]): Promise<void> {
+    await this.#annotate(position, () => ({ highlights: mergeRanges(ranges) }), (next) =>
+      this.services.repos.attempts.saveHighlights(this.attemptId, position, [...next.highlights]));
+  }
+
+  /** Replaces the freehand strokes of one question. */
+  async setStrokes(position: number, strokes: Stroke[]): Promise<void> {
+    await this.#annotate(position, () => ({ strokes }), (next) =>
+      this.services.repos.attempts.saveStrokes(this.attemptId, position, next.strokes.map((s) => ({ points: s.points.map((p) => [p[0], p[1]] as [number, number]) }))));
+  }
+
+  /**
+   * Optimistic annotation update: no-op when closed/exited or the position is missing. On a failed save, each
+   * field this call changed goes back to its previous value on the CURRENT question, unless a newer change to
+   * that field already replaced it; every other field of the current question is kept.
+   */
+  async #annotate(
+    position: number,
+    change: (prev: SessionQuestion) => Partial<Pick<SessionQuestion, 'flagged' | 'highlights' | 'strokes'>>,
+    save: (next: SessionQuestion) => Promise<void>,
+  ): Promise<void> {
+    if (this.#closed || this.#exited) return;
+    const prev = this.#questions[position];
+    if (!prev) return;
+    const changed = change(prev);
+    const next = view({ ...prev, ...changed });
+    this.#questions = this.#questions.with(position, next);
+    try {
+      await save(next);
+    } catch (e) {
+      const current = this.#questions[position];
+      if (current) {
+        const undo: Partial<Pick<SessionQuestion, 'flagged' | 'highlights' | 'strokes'>> = {};
+        // `view` copies arrays on every replace, so "still holds the value this call set" is a value comparison.
+        const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+        if ('flagged' in changed && current.flagged === next.flagged) undo.flagged = prev.flagged;
+        if ('highlights' in changed && same(current.highlights, next.highlights)) undo.highlights = prev.highlights;
+        if ('strokes' in changed && same(current.strokes, next.strokes)) undo.strokes = prev.strokes;
+        if (Object.keys(undo).length > 0) this.#questions = this.#questions.with(position, view({ ...current, ...undo }));
+      }
       throw e;
     }
   }

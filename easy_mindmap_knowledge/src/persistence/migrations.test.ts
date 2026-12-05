@@ -296,6 +296,39 @@ describe('migrations', () => {
     });
   });
 
+  describe('0010 attempt annotations', () => {
+    const MIGRATION = '0010_attempt_annotations.sql';
+
+    it('is the tenth migration file', () => {
+      expect(files[9]).toBe(MIGRATION);
+    });
+
+    it('is registered with version 10 in lib.rs', () => {
+      const lib = readFileSync(join(ROOT, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+      expect(lib).toMatch(/Migration\s*\{\s*version:\s*10,\s*description:\s*"attempt_annotations",\s*sql:\s*include_str!\("\.\.\/migrations\/0010_attempt_annotations\.sql"\),\s*kind:\s*MigrationKind::Up,?\s*\}/);
+    });
+
+    it('keeps version-9 rows and defaults flagged, highlights and strokes', () => {
+      const db = new DatabaseSync(':memory:');
+      for (const f of files.slice(0, 9)) db.exec(sql(f));
+      db.exec("INSERT INTO attempts (id, kind, topic_id, status, started_at, clock_mode) VALUES ('a1', 'practice', 't', 'in_progress', 1, 'freeze')");
+      db.exec(`INSERT INTO attempt_questions (attempt_id, position, question_id, option_order, selected) VALUES ('a1', 0, 'q1', '["A","B"]', '["A"]')`);
+      const before = db.prepare('SELECT * FROM attempt_questions').all();
+      db.exec(sql(MIGRATION));
+      expect(db.prepare('SELECT * FROM attempt_questions').all()).toEqual([
+        { ...before[0], flagged: 0, highlights: '[]', strokes: '[]' },
+      ]);
+    });
+
+    it('rejects flagged = 2', () => {
+      const db = new DatabaseSync(':memory:');
+      for (const f of files.slice(0, 9)) db.exec(sql(f));
+      db.exec(sql(MIGRATION));
+      db.exec("INSERT INTO attempts (id, kind, status, started_at, clock_mode) VALUES ('a1', 'practice', 'in_progress', 1, 'freeze')");
+      expect(() => db.exec(`INSERT INTO attempt_questions (attempt_id, position, question_id, option_order, flagged) VALUES ('a1', 0, 'q1', '["A","B"]', 2)`)).toThrow(/CHECK/i);
+    });
+  });
+
   describe('report record types', () => {
     it('ReportRow mirrors the reports columns, with images as ordered relative paths', () => {
       expectTypeOf<ReportType>().toEqualTypeOf<'question' | 'lesson' | 'system' | 'attempt'>();

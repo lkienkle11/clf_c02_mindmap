@@ -10,7 +10,7 @@ export const makeAttempt = (id: string, over: Partial<AttemptRow> = {}): Attempt
 });
 
 export const makeRow = (attemptId: string, position: number, over: Partial<AttemptQuestionRow> = {}): AttemptQuestionRow => ({
-  attemptId, position, questionId: 'q1', optionOrder: ['A', 'B', 'C', 'D'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [], ...over,
+  attemptId, position, questionId: 'q1', optionOrder: ['A', 'B', 'C', 'D'], selected: ['A'], isCorrect: true, unscored: false, revealed: false, eliminated: [], flagged: false, highlights: [], strokes: [], ...over,
 });
 
 export interface HistoryEnvOptions {

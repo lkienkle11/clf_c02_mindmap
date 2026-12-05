@@ -1,5 +1,6 @@
 <script lang="ts">
   import ListChecks from '~icons/ph/list-checks';
+  import Flag from '~icons/ph/flag';
   import { getI18n } from '@/i18n/i18n.svelte';
   import type { SessionQuestion } from '../session.svelte';
   import { magnifyScale, slotAt } from './strip-math';
@@ -8,9 +9,13 @@
     questions: readonly SessionQuestion[];
     index: number;
     ongo: (index: number) => void;
+    /** Opens the question list; the answered count becomes a button when this is given. */
+    onopenlist?: () => void;
+    /** Shows flag marks and the flag legend (checkpoint and Capstone). */
+    showFlags?: boolean;
   }
 
-  let { questions, index, ongo }: Props = $props();
+  let { questions, index, ongo, onopenlist, showFlags = false }: Props = $props();
   const i18n = getI18n();
   let buttons = $state<HTMLDivElement>();
   let hovered = $state<number | null>(null);
@@ -31,7 +36,8 @@
     const base = i18n.t(question.selected.length > 0 ? 'practice.navAnswered' : 'practice.navUnanswered', {
       n: question.position + 1,
     });
-    return current ? i18n.t('practice.navCurrent', { label: base }) : base;
+    const named = showFlags && question.flagged ? `${base}, ${i18n.t('practice.list.flagged')}` : base;
+    return current ? i18n.t('practice.navCurrent', { label: named }) : named;
   }
 
   function pointerSlot(event: MouseEvent): number {
@@ -62,10 +68,23 @@
 
 <nav class="w-full min-w-0 bg-rail pt-3" aria-label={i18n.t('practice.navLabel')}>
   <div class="flex min-h-[19px] items-center justify-between gap-2.5 text-muted-foreground">
-    <span class="inline-flex items-center gap-[7px] text-[.8125rem] font-semibold tabular-nums">
+    {#snippet answeredCount()}
       <ListChecks class="size-4 text-primary" aria-hidden="true" />
       <span>{i18n.t('practice.stripAnswered', { done: answered, total: questions.length })}</span>
-    </span>
+    {/snippet}
+    {#if onopenlist}
+      <button
+        type="button"
+        class="inline-flex cursor-pointer items-center gap-[7px] rounded-md text-[.8125rem] font-semibold tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+        onclick={() => onopenlist?.()}
+      >
+        {@render answeredCount()}
+      </button>
+    {:else}
+      <span class="inline-flex items-center gap-[7px] text-[.8125rem] font-semibold tabular-nums">
+        {@render answeredCount()}
+      </span>
+    {/if}
     <span class="inline-flex items-center gap-3 text-xs">
       <span class="inline-flex items-center gap-[5px]">
         <span class="h-[7px] w-3 rounded-[3px] bg-primary" aria-hidden="true"></span>
@@ -75,6 +94,12 @@
         <span class="h-1 w-3 rounded-[3px] bg-strip-pending" aria-hidden="true"></span>
         {i18n.t('practice.stripLegendTodo')}
       </span>
+      {#if showFlags}
+        <span class="inline-flex items-center gap-[5px] text-leaf-review-ink">
+          <Flag class="size-3.5" aria-hidden="true" />
+          {i18n.t('practice.tools.flag')}
+        </span>
+      {/if}
     </span>
   </div>
 
@@ -109,6 +134,15 @@
               ]}
               style:--scale={preview === null ? 1 : magnifyScale(slot - preview)}
             ></span>
+            {#if showFlags && question.flagged}
+              <span
+                data-testid="question-strip-flag"
+                class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center text-leaf-review-ink"
+                aria-hidden="true"
+              >
+                <Flag class="size-2" />
+              </span>
+            {/if}
           </button>
         {/each}
       </div>

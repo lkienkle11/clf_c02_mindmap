@@ -8,6 +8,7 @@ const themes = readThemeTokens(css);
 
 // Pairs are [foreground, background]: the token names without the `--color-` prefix.
 const TEXT_PAIRS: [string, string][] = [
+  ['highlight-foreground', 'highlight'],
   ['foreground', 'background'],
   ['surface-foreground', 'surface'],
   ['muted-foreground', 'surface'],
@@ -23,6 +24,19 @@ const TEXT_PAIRS: [string, string][] = [
   ['leaf-review-ink', 'leaf-review-soft'],
   ['tier-foreground', 'tier'],
 ];
+
+describe('highlight colours', () => {
+  it('uses the same yellow and dark text in both themes', () => {
+    const lightBlock = css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? '';
+    const darkBlock = css.match(/:root\[data-theme='dark'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const value = (block: string, name: string) =>
+      block.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+    expect(value(lightBlock, 'highlight')).toBe('#fde047');
+    expect(value(darkBlock, 'highlight')).toBe(value(lightBlock, 'highlight'));
+    expect(value(lightBlock, 'highlight-foreground')).toBe('#1c1917');
+    expect(value(darkBlock, 'highlight-foreground')).toBe(value(lightBlock, 'highlight-foreground'));
+  });
+});
 
 const UI_PAIRS: [string, string][] = [
   ['border', 'surface'],
