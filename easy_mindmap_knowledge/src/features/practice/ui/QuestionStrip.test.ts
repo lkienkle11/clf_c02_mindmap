@@ -147,4 +147,56 @@ describe('QuestionStrip', () => {
 
     expect(getByText('1 / 3 đã làm')).toBeVisible();
   });
+
+  it('opens the list from the answered count when onopenlist is given', async () => {
+    const user = userEvent.setup();
+    const onopenlist = vi.fn();
+    const { getByRole } = renderWithI18n(QuestionStrip, {
+      questions: makeQuestions(3),
+      index: 0,
+      ongo: vi.fn(),
+      onopenlist,
+    }, 'vi');
+
+    await user.click(getByRole('button', { name: '1 / 3 đã làm' }));
+    expect(onopenlist).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it('shows the answered count as plain text without onopenlist', () => {
+    const { getByText, queryByRole } = renderWithI18n(QuestionStrip, {
+      questions: makeQuestions(3),
+      index: 0,
+      ongo: vi.fn(),
+    }, 'vi');
+
+    expect(getByText('1 / 3 đã làm')).toBeVisible();
+    expect(queryByRole('button', { name: '1 / 3 đã làm' })).toBeNull();
+  });
+
+  it('marks flagged questions and shows the flag legend only with showFlags', () => {
+    const questions = makeQuestions(3).map((question, i) => (i === 1 ? { ...question, flagged: true } : question));
+    const shown = renderWithI18n(QuestionStrip, { questions, index: 0, ongo: vi.fn(), showFlags: true });
+
+    const marks = shown.getAllByTestId('question-strip-flag');
+    expect(marks).toHaveLength(1);
+    expect(shown.getByRole('button', { name: 'Question 2, unanswered, flagged' })).toContainElement(marks[0]);
+    expect(shown.getByText('Flag')).toBeVisible();
+    shown.unmount();
+
+    const hidden = renderWithI18n(QuestionStrip, { questions, index: 0, ongo: vi.fn() });
+    expect(hidden.queryAllByTestId('question-strip-flag')).toHaveLength(0);
+    expect(hidden.queryByText('Flag')).toBeNull();
+  });
+
+  it('names a flagged question as flagged only with showFlags', () => {
+    const questions = makeQuestions(3).map((question, i) => (i === 1 ? { ...question, flagged: true } : question));
+
+    const shown = renderWithI18n(QuestionStrip, { questions, index: 0, ongo: vi.fn(), showFlags: true });
+    expect(shown.getByRole('button', { name: 'Question 2, unanswered, flagged' })).toBeInTheDocument();
+    shown.unmount();
+
+    const hidden = renderWithI18n(QuestionStrip, { questions, index: 0, ongo: vi.fn() });
+    expect(hidden.getByRole('button', { name: 'Question 2, unanswered' })).toBeInTheDocument();
+    expect(hidden.queryByRole('button', { name: /flagged/ })).toBeNull();
+  });
 });
