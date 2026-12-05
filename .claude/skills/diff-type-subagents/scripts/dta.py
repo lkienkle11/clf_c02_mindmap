@@ -1166,9 +1166,11 @@ def ws_ensure(plan, topic, folder):
                     subprocess.run(["git", "-C", folder, "merge", "--abort"], capture_output=True)
                     raise Refused(f"workspaces conflict at {other}: ask the user to resolve before the final review")
     if plan.get("setup_command"):
-        out = subprocess.run(shlex.split(plan["setup_command"]), cwd=folder, capture_output=True, text=True)
+        # Through a shell: a plain split runs "cd x && npm ci" as the cd binary, which does nothing and exits 0.
+        out = subprocess.run(["/bin/sh", "-c", plan["setup_command"]], cwd=folder, capture_output=True, text=True)
         if out.returncode:
             raise Refused(f"setup command failed in {folder}: {out.stderr.strip()[-500:]}")
+        print(f"setup command ran in {folder}: {(out.stdout.strip().splitlines() or ['(no output)'])[-1]}")
     entry["state"] = "created"
     ws_save(topic, data)
     print(f"created {kind} {folder}" + (f" on {entry['branch']}" if entry["branch"] else " (detached)"))
